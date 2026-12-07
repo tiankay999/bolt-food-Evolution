@@ -20,7 +20,8 @@ server/     Express API (TypeScript, MongoDB + Mongoose)
 ```bash
 cd server
 npm install
-cp .env.example .env     # then edit MONGO_URI and JWT_SECRET
+cp .env.example .env     # then edit MONGO_URI and JWT_SECRET (both required)
+npm run seed             # wipes the database and loads the demo data
 npm run dev
 ```
 
@@ -32,6 +33,31 @@ curl http://localhost:4000/health
 ```
 
 Other scripts: `npm run typecheck`, `npm run build`, `npm start` (runs the build).
+
+### Demo accounts
+
+All use the password `demo1234`. Re-run `npm run seed` any time to reset the demo, but note that it also deletes all orders and complaints.
+
+| Email | Role | Notes |
+|---|---|---|
+| customer@demo.com | Customer | Peanut allergy, student, 2 saved addresses |
+| courier@demo.com | Courier | Kofi, Honda Ace 125 |
+| restaurant@demo.com | Restaurant | Golden Wok |
+| agent@demo.com | Support agent | |
+
+The seed also creates `courier2@demo.com` to `courier4@demo.com`, plus 6 Accra restaurants with 39 menu items in total.
+
+### API so far
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | /health | none | Server and database status |
+| POST | /auth/register | none | Create a customer account → `{ token, user }` |
+| POST | /auth/login | none | Sign in → `{ token, user }` |
+| GET | /me | Bearer token | Current user |
+| PATCH | /me | Bearer token | Update `allergies` and/or `savedAddresses` |
+
+Errors always look like `{ "error": { "code": "...", "message": "..." } }`.
 
 ## Run the mobile app
 

@@ -1,11 +1,11 @@
-import mongoose from 'mongoose';
-
 import { createApp } from './app';
-import { env } from './config/env';
+import { connectDb } from './config/db';
+import { assertEnv, env } from './config/env';
 
 async function main() {
-  const app = createApp();
+  assertEnv('jwtSecret');
 
+  const app = createApp();
   app.listen(env.port, '0.0.0.0', () => {
     console.log(`API listening on http://localhost:${env.port}`);
   });
@@ -16,7 +16,7 @@ async function main() {
   }
 
   try {
-    await mongoose.connect(env.mongoUri);
+    await connectDb(env.mongoUri);
     console.log('Connected to MongoDB');
   } catch (err) {
     console.error('MongoDB connection failed:', (err as Error).message);
