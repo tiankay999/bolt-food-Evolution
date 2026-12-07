@@ -71,6 +71,10 @@ npx expo start
 
 Scan the QR code with Expo Go (Android) or the Camera app (iOS). Your phone and computer must be on the same Wi-Fi. If they can't reach each other, use `npx expo start --tunnel`.
 
-Typecheck with `npm run typecheck`.
+Sign in with one tap using the demo account buttons on the login screen.
 
-> When the app starts calling the API, a phone can't use `localhost`. It needs your computer's LAN IP, e.g. `http://192.168.1.20:4000`. That is set up in a later phase.
+**How the app finds the API:** it automatically uses the laptop that runs `expo start`, on port 4000, so a phone on the same Wi-Fi works without setup. The API address is shown at the bottom of the login screen. If you use `--tunnel` or a deployed server, copy `mobile/.env.example` to `mobile/.env` and set `EXPO_PUBLIC_API_URL`, then restart Expo.
+
+If the phone can't connect, check that the server is running and that your laptop's firewall allows port 4000.
+
+Checks: `npm run typecheck` and `npx expo lint`.

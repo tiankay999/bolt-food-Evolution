@@ -17,12 +17,16 @@ export const colors = {
   danger: '#F56565',
   warning: '#F2994A',
   star: '#FFC107',
+
+  /** Text on a green button. */
+  onGreen: '#000000',
 } as const;
 
 /** Corner radius for cards and buttons. */
 export const radius = {
   card: 14,
   button: 14,
+  pill: 999,
 } as const;
 
 /** Spacing scale: multiples of 4. Use space(n) for n × 4. */
@@ -37,10 +41,19 @@ export const spacing = {
   xxl: space(8), // 32
 } as const;
 
+export const typography = {
+  title: { fontSize: 28, fontWeight: '700' as const, color: colors.text },
+  heading: { fontSize: 20, fontWeight: '700' as const, color: colors.text },
+  body: { fontSize: 16, fontWeight: '400' as const, color: colors.text },
+  bodyStrong: { fontSize: 16, fontWeight: '600' as const, color: colors.text },
+  small: { fontSize: 14, fontWeight: '400' as const, color: colors.textSecondary },
+  caption: { fontSize: 12, fontWeight: '500' as const, color: colors.textMuted },
+};
+
 export const frame = {
   width: 390,
   height: 844,
 } as const;
 
-export const tokens = { colors, radius, spacing, space, frame } as const;
+export const tokens = { colors, radius, spacing, space, typography, frame } as const;
 export default tokens;
