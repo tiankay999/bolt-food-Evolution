@@ -71,7 +71,7 @@ The seed also creates `courier2@demo.com` to `courier4@demo.com`, plus 6 Accra r
 | POST | /orders/:id/branch-decision | Customer | `{ decision: "accept" \| "cancel" }` within the 3-minute window (FR-1.6) |
 | PUT | /orders/:id/live-location | Customer | `{ lat, lng }` or `{ share: false }`: live GPS for the final leg (FR-2.4) |
 | GET, POST | /orders/:id/chat/:thread | Order participants | `thread` = `restaurant` (until ready) or `courier` (pick-up to delivery). Agents can read only |
-| POST | /demo/orders/:id/make-late | Agent, or customer in demo mode | `{ minutes?, pastGrace? }`: delay the order; `pastGrace` unlocks free cancel |
+| POST | /demo/orders/:id/make-late | Agent, or customer in demo mode | `{ minutes?, pastGrace? }`: delay the order (real minutes, default 20); `pastGrace` unlocks free cancel |
 | POST | /demo/orders/:id/branch-change | Agent, or customer in demo mode | Move the order to another branch; the customer has 3 minutes to answer |
 | POST | /demo/orders/:id/assign-courier | Agent, or customer in demo mode | Dispatch a courier now |
 | POST | /demo/orders/:id/arrive | Agent, or customer in demo mode | Skip ahead: courier at the door |

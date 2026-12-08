@@ -23,10 +23,10 @@ const CONTROLS: Control[] = [
   {
     key: 'late',
     action: 'make-late',
-    body: { minutes: 15 },
+    body: { minutes: 20 },
     icon: 'time-outline',
     title: 'Make the order late',
-    subtitle: 'Kitchen or ride +15 min. Shows the orange banner; free cancel stays locked with its unlock time.',
+    subtitle: 'Kitchen or ride +20 min. Shows the orange banner; free cancel stays locked with its unlock time.',
   },
   {
     key: 'late-past',

@@ -46,19 +46,20 @@ function assertActive(order: OrderDoc) {
 }
 
 /**
- * POST /demo/orders/:id/make-late { minutes?: 1–60 (default 15), pastGrace?: boolean }
- * Delays the kitchen (or the ride, once picked up) by `minutes`. With pastGrace, also moves
+ * POST /demo/orders/:id/make-late { minutes?: 1–60 (default 20), pastGrace?: boolean }
+ * Delays the kitchen (or the ride, once picked up) by `minutes` of real time, whatever
+ * SIM_SPEED is, so the banner shows the delay the presenter asked for. With pastGrace, also moves
  * the promised time back so it is more than 10 minutes ago: free cancel (FR-1.3) unlocks.
  */
 demoRouter.post('/orders/:id/make-late', async (req, res) => {
   const body = asObject(req.body ?? {});
   onlyKeys(body, ['minutes', 'pastGrace']);
-  const minutes = body.minutes === undefined ? 15 : body.minutes;
+  const minutes = body.minutes === undefined ? 20 : body.minutes;
   if (!isFiniteNumber(minutes) || minutes < 1 || minutes > 60) throw badRequest('minutes must be between 1 and 60');
 
   const order = await mutateOrder(filterFor(req), async (o, now) => {
     assertActive(o);
-    const delay = simMs(minutes);
+    const delay = minutes * 60_000;
     const shift = (d: Date) => new Date(Math.max(d.getTime(), now.getTime()) + delay);
 
     if (!o.readyAt) o.predictedReadyAt = shift(o.predictedReadyAt ?? now);
