@@ -235,6 +235,28 @@ export default function OrderScreen() {
         )}
         {actionError && <Banner tone="danger" title={actionError} />}
 
+        {/* FR-4: report an issue within 24 h of delivery, or follow the report */}
+        {order.status === 'delivered' && (
+          <Card padded={false}>
+            {order.complaint ? (
+              <ListRow
+                icon="chatbox-ellipses-outline"
+                title="Your report"
+                subtitle={order.complaint.status === 'resolved' ? 'Resolved' : order.complaint.status === 'under_review' ? 'Under review by support' : 'Received'}
+                onPress={() => router.push({ pathname: '/complaint/[id]', params: { id: order.complaint!.id } })}
+              />
+            ) : (
+              <ListRow
+                icon="alert-circle-outline"
+                title="Report an issue"
+                subtitle={order.rules.complain.allowed ? 'Missing or wrong item, late, cold food, or other' : order.rules.complain.reason}
+                disabled={!order.rules.complain.allowed}
+                onPress={() => router.push({ pathname: '/report/[orderId]', params: { orderId: id } })}
+              />
+            )}
+          </Card>
+        )}
+
         {/* ETA + status */}
         {active && (
           <View style={styles.etaBlock}>

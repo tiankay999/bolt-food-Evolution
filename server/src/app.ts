@@ -2,8 +2,10 @@ import cors from 'cors';
 import express from 'express';
 
 import { errorHandler, notFoundHandler } from './middleware/errors';
+import { agentRouter } from './routes/agent';
 import { authRouter } from './routes/auth';
 import { chatRouter } from './routes/chat';
+import { complaintsRouter } from './routes/complaints';
 import { demoRouter } from './routes/demo';
 import { orderActionsRouter } from './routes/orderActions';
 import { courierRouter, restaurantRouter } from './routes/staff';
@@ -31,6 +33,8 @@ export function createApp() {
   app.use('/orders', ordersRouter);
   app.use('/courier', courierRouter);
   app.use('/restaurant', restaurantRouter);
+  app.use('/complaints', complaintsRouter);
+  app.use('/agent', agentRouter);
   app.use('/demo', demoRouter);
 
   app.use(notFoundHandler);

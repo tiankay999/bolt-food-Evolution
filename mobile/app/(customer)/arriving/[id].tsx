@@ -12,7 +12,6 @@ import { AppText, Banner, Button, Header, PinBoxes } from '@/components';
 import { useLoad } from '@/hooks/useLoad';
 import { useOrderRoom } from '@/hooks/useOrderRoom';
 import { colors, radius, spacing } from '@/theme/tokens';
-import { notify } from '@/utils/confirm';
 import { minutesAway } from '@/utils/courierStatus';
 import { formatClock } from '@/utils/time';
 
@@ -150,7 +149,11 @@ export default function OrderArrivingScreen() {
           {delivered && <Button title="Back to your order" variant="outline" onPress={() => router.back()} />}
 
           <Pressable
-            onPress={() => notify('Report an issue', 'Complaints and refunds open with the complaints update (FR-4).')}
+            onPress={() =>
+              order.complaint && order.complaint.status !== 'resolved'
+                ? router.push({ pathname: '/complaint/[id]', params: { id: order.complaint.id } })
+                : router.push({ pathname: '/report/[orderId]', params: { orderId: id, missing: '1' } })
+            }
             accessibilityRole="link"
             hitSlop={8}
             style={styles.report}>

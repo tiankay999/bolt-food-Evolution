@@ -124,7 +124,11 @@ export default function YourCourierScreen() {
           )}
 
           <Pressable
-            onPress={() => notify('Report this rider', 'Rider reports open with the complaints update (FR-4).')}
+            onPress={() =>
+              order.rules.complain.allowed
+                ? router.push({ pathname: '/report/[orderId]', params: { orderId: id, type: 'other' } })
+                : notify('Report this rider', order.rules.complain.reason ?? 'You can report an issue once the order is delivered.')
+            }
             accessibilityRole="link"
             hitSlop={8}
             style={styles.report}>

@@ -1,14 +1,15 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
-import { updateMe } from '@/api/auth';
+import { fetchMe, updateMe } from '@/api/auth';
 import { errorMessage } from '@/api/client';
 import { AppText, Banner, Button, Card, Chip, ListRow, Screen } from '@/components';
 import { useAuth } from '@/store/auth';
 import { colors, spacing } from '@/theme/tokens';
 import { ALLERGENS, type Allergen } from '@/types/domain';
 import { ALLERGEN_LABELS } from '@/utils/allergens';
+import { formatMoney } from '@/utils/money';
 
 export default function ProfileScreen() {
   const user = useAuth((s) => s.user);
@@ -20,6 +21,15 @@ export default function ProfileScreen() {
   const [savingStudent, setSavingStudent] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+
+  // Refresh counters that change on the server (completed orders, Bolt credit from refunds).
+  useFocusEffect(
+    useCallback(() => {
+      fetchMe()
+        .then(setUser)
+        .catch(() => undefined); // keep showing the saved profile if offline
+    }, [setUser]),
+  );
 
   if (!user) return null;
 
@@ -142,6 +152,8 @@ export default function ProfileScreen() {
           subtitle={user.savedAddresses.map((a) => a.label).join(' · ') || 'None saved'}
         />
         <ListRow icon="star-outline" title="Completed orders" right={String(user.completedOrders)} />
+        <ListRow icon="wallet-outline" title="Bolt credit" right={formatMoney(user.boltCredit ?? 0)} />
+        <ListRow icon="chatbox-ellipses-outline" title="My reports" subtitle="Issues you reported and their status" onPress={() => router.push('/complaints')} />
       </Card>
 
       <Card padded={false}>

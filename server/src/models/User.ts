@@ -15,6 +15,8 @@ const userSchema = new Schema(
     /** Used for the loyalty discount (FR-6.3). */
     completedOrders: { type: Number, default: 0, min: 0 },
     savedAddresses: { type: [addressSchema], default: [] },
+    /** FR-4.6: Bolt credit from refunds the customer chose to take as credit (pesewas). */
+    boltCredit: { type: Number, default: 0, min: 0, validate: { validator: Number.isInteger, message: 'Money must be integer pesewas' } },
     /** Set for role = restaurant: the restaurant this staff account manages. */
     restaurantId: { type: Schema.Types.ObjectId, ref: 'Restaurant' },
   },

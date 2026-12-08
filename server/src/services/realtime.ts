@@ -16,6 +16,11 @@ export const restaurantRoom = (restaurantId: string) => `restaurant:${restaurant
 /** A courier: the orders assigned to them. */
 export const courierRoom = (courierId: string) => `courier:${courierId}`;
 
+/** Customer and agents on one complaint (FR-4). */
+export const complaintRoom = (complaintId: string) => `complaint:${complaintId}`;
+/** Every agent: the escalated queue. */
+export const agentsRoom = 'agents';
+
 export function emitToRoom(room: string, event: string, payload: Record<string, unknown>) {
   io?.to(room).emit(event, payload);
 }

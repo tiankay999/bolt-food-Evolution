@@ -10,11 +10,16 @@ const complaintSchema = new Schema(
     customerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     type: { type: String, enum: COMPLAINT_TYPES, required: true },
     description: { type: String, required: true, trim: true, maxlength: 1000 },
+    /** "I didn't get my order at all": escalates straight to an agent (FR-4.5). */
+    wholeOrderMissing: { type: Boolean, default: false },
+    /** File names on disk (never sent to clients; served by GET /complaints/:id/photos/:n). */
     photos: {
       type: [String],
       default: [],
       validate: { validator: (v: string[]) => v.length <= 3, message: 'Up to 3 photos' },
     },
+    /** FR-4.6: where a refund goes. The customer chooses; original payment method by default. */
+    refundMethod: { type: String, enum: REFUND_METHODS, default: 'original' },
     status: { type: String, enum: COMPLAINT_STATUSES, default: 'received', index: true },
 
     /** Number of customer ↔ bot exchanges so far (escalate after 3, FR-4.5). */
@@ -34,10 +39,15 @@ const complaintSchema = new Schema(
         { _id: false },
       ),
     },
+    /** Set once the agent issues the refund (at most one refund per complaint). */
+    refundedAt: { type: Date },
     resolvedAt: { type: Date },
   },
-  { timestamps: true, toJSON: jsonOptions(), toObject: jsonOptions() },
+  { timestamps: true, toJSON: jsonOptions(['photos']), toObject: jsonOptions(['photos']) },
 );
+
+// One open complaint per order at a time.
+complaintSchema.index({ orderId: 1, status: 1 });
 
 export type Complaint = InferSchemaType<typeof complaintSchema>;
 export type ComplaintDoc = HydratedDocument<Complaint>;

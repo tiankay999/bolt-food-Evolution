@@ -80,12 +80,24 @@ The seed also creates `courier2@demo.com` to `courier4@demo.com`, plus 6 Accra r
 | POST | /orders/:id/accept | Restaurant | Accept and start preparing |
 | PATCH | /orders/:id/items/:itemId | Restaurant | `{ checked }`: item checklist |
 | POST | /orders/:id/ready | Restaurant | Refused until every item is ticked (FR-3.4) |
+| POST | /complaints | Customer | Multipart: `orderId`, `type` (missing_item, wrong_item, late_delivery, cold_food, other), `description`, `wholeOrderMissing?`, up to 3 `photos`. Only within 24 h of delivery (FR-4.1) |
+| GET | /complaints, /complaints/:id | Customer (own), agent | Reports with status, photos, the bot/agent conversation and the timeline |
+| POST | /complaints/:id/messages | Customer, agent | `{ text }`. The bot replies until the report is escalated |
+| PATCH | /complaints/:id/refund-method | Customer | `{ method: "original" \| "credit" }` (original payment method by default) |
+| GET | /agent/complaints?status=open\|resolved | Agent | Escalated queue, oldest first |
+| POST | /agent/complaints/:id/refund | Agent | `{ amount }` in pesewas, to the customer's chosen method, once per report |
+| POST | /agent/complaints/:id/resolve | Agent | `{ note }`: closes the report |
 | POST | /demo/orders/:id/make-late | Agent, or customer in demo mode | `{ minutes?, pastGrace? }`: delay the order (real minutes, default 20); `pastGrace` unlocks free cancel |
 | POST | /demo/orders/:id/branch-change | Agent, or customer in demo mode | Move the order to another branch; the customer has 3 minutes to answer |
 | POST | /demo/orders/:id/assign-courier | Agent, or customer in demo mode | Dispatch a courier now |
 | POST | /demo/orders/:id/arrive | Agent, or customer in demo mode | Skip ahead: courier at the door |
 
 Errors always look like `{ "error": { "code": "...", "message": "..." } }`.
+
+**Complaints (FR-4):**
+- A rule-based assistant (`server/src/services/chatbot.ts`) answers first.
+- After its 3rd reply, the report goes to a support agent.
+- A missing order ("I didn't get my order at all", or words like "never arrived") skips the assistant and goes straight to an agent. So does a payment dispute ("charged twice").
 
 **Proof of delivery (FR-3.5):** an order can never be saved as `delivered` unless the PIN was used or a proof photo was uploaded. The Order model enforces this, so no code path can skip it. Photos are stored in `server/uploads/` (or `UPLOAD_DIR`), which git ignores.
 

@@ -1,7 +1,6 @@
-import { Platform } from 'react-native';
-
 import type { CourierOrder, KitchenOrder } from '@/types/api';
 import { api } from './client';
+import { appendImage, type PickedImage } from './upload';
 
 // ---- Courier (FR-3.2 / 3.3) ----
 
@@ -25,17 +24,9 @@ export async function verifyDeliveryPin(orderId: string, pin: string) {
 }
 
 /** Uploads the door photo (multipart "photo"). Marks the order delivered. */
-export async function uploadProofPhoto(orderId: string, photo: { uri: string; mimeType?: string | null; fileName?: string | null }) {
+export async function uploadProofPhoto(orderId: string, photo: PickedImage) {
   const form = new FormData();
-  const type = photo.mimeType ?? 'image/jpeg';
-  const name = photo.fileName ?? `proof.${type.split('/')[1] ?? 'jpg'}`;
-  if (Platform.OS === 'web') {
-    // On web the picker gives a blob/data URL: send the actual bytes.
-    form.append('photo', await (await fetch(photo.uri)).blob(), name);
-  } else {
-    // React Native's FormData uploads a local file from { uri, name, type }.
-    form.append('photo', { uri: photo.uri, name, type } as unknown as Blob);
-  }
+  await appendImage(form, 'photo', photo, 'proof');
   const { data } = await api.post<{ order: CourierOrder }>(`/orders/${orderId}/proof-photo`, form, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,

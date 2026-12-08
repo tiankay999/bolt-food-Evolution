@@ -2,10 +2,10 @@ import type { Server as HttpServer } from 'http';
 import { isValidObjectId } from 'mongoose';
 import { Server, type Socket } from 'socket.io';
 
-import { CourierModel, OrderModel, UserModel } from '../models';
+import { ComplaintModel, CourierModel, OrderModel, UserModel } from '../models';
 import { verifyToken, type AuthUser } from '../services/auth.service';
 import { orderRole, parseThread, sendMessage } from '../services/chat';
-import { attachRealtime, courierRoom, orderRoom, restaurantRoom } from '../services/realtime';
+import { agentsRoom, attachRealtime, complaintRoom, courierRoom, orderRoom, restaurantRoom } from '../services/realtime';
 import { HttpError } from '../utils/httpError';
 
 /**
@@ -16,14 +16,19 @@ import { HttpError } from '../utils/httpError';
  *   order:join  (orderId, ack)            ack({ ok }) or ack({ error })
  *   order:leave (orderId)
  * Restaurant staff also join restaurant:<id> and couriers courier:<id> automatically,
- * and get order:update there for every order of theirs.
+ * and get order:update there for every order of theirs. Agents join "agents" for the complaint queue.
  *   chat:send   ({ orderId, thread, text }, ack)
+ *   complaint:join  (complaintId, ack)     the customer who made it, or any agent
+ *   complaint:leave (complaintId)
  * Server → client (room order:<id>)
  *   order:update  { orderId, type, status }  → re-fetch GET /orders/:id
  *   order:eta     { orderId, eta, lateMinutes }
  *   order:courier { orderId, location }
  *   order:customer-location { orderId, location }
  *   chat:message  { orderId, thread, message }
+ * Server → client (room complaint:<id>, and "agents" for queue changes)
+ *   complaint:update  { complaintId, type, status }  → re-fetch GET /complaints/:id
+ *   complaint:message { complaintId, message }
  */
 
 type Ack = (res: { ok: true; [k: string]: unknown } | { error: string }) => void;
@@ -46,6 +51,8 @@ async function joinStaffRoom(socket: Socket) {
     if (user.role === 'restaurant') {
       const staff = await UserModel.findById(user.id).select('restaurantId');
       if (staff?.restaurantId) await socket.join(restaurantRoom(String(staff.restaurantId)));
+    } else if (user.role === 'agent') {
+      await socket.join(agentsRoom);
     } else if (user.role === 'courier') {
       const courier = await CourierModel.findOne({ userId: user.id }).select('_id');
       if (courier) await socket.join(courierRoom(String(courier._id)));
@@ -84,6 +91,26 @@ export function createSocketServer(http: HttpServer) {
 
     socket.on('order:leave', (orderId: unknown) => {
       if (typeof orderId === 'string') void socket.leave(orderRoom(orderId));
+    });
+
+    socket.on('complaint:join', async (complaintId: unknown, rawAck: unknown) => {
+      const ack = safeAck(rawAck);
+      try {
+        if (typeof complaintId !== 'string' || !isValidObjectId(complaintId)) return ack({ error: 'Report not found' });
+        const complaint = await ComplaintModel.findById(complaintId).select('customerId');
+        const user = userOf(socket);
+        if (!complaint || (user.role !== 'agent' && String(complaint.customerId) !== user.id)) {
+          return ack({ error: 'Report not found' });
+        }
+        await socket.join(complaintRoom(complaintId));
+        ack({ ok: true });
+      } catch (err) {
+        ack({ error: errorText(err) });
+      }
+    });
+
+    socket.on('complaint:leave', (complaintId: unknown) => {
+      if (typeof complaintId === 'string') void socket.leave(complaintRoom(complaintId));
     });
 
     socket.on('chat:send', async (payload: unknown, rawAck: unknown) => {

@@ -21,3 +21,4 @@ export { PinBoxes } from './PinBoxes';
 export { PinKeypad } from './PinKeypad';
 export { StatusPill } from './StatusPill';
 export { SignOutButton } from './SignOutButton';
+export { AuthImage } from './AuthImage';

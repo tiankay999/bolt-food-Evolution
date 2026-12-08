@@ -1,10 +1,16 @@
 import mongoose from 'mongoose';
 
-import { CourierModel, OrderModel, RestaurantModel, type OrderDoc } from '../models';
+import { ComplaintModel, CourierModel, OrderModel, RestaurantModel, type OrderDoc } from '../models';
+import { canComplain } from './complaints';
 import { notFound } from '../utils/httpError';
 import { branchOf, courierPosition, lateMinutes } from './lifecycle';
 import { branchChangeState, canCancelFree, canChangeAddress, canChat, type RuleResult } from './orderRules';
 
+const complainJson = (r: { allowed: boolean; reason?: string; deadline?: Date }) => ({
+  allowed: r.allowed,
+  reason: r.reason,
+  deadline: r.deadline?.toISOString(),
+});
 const ruleJson = (r: RuleResult) => ({ allowed: r.allowed, reason: r.reason, unlocksAt: r.unlocksAt?.toISOString() });
 
 /**
@@ -12,9 +18,10 @@ const ruleJson = (r: RuleResult) => ({ allowed: r.allowed, reason: r.reason, unl
  * same functions the endpoints enforce, so the app never guesses (fix #3).
  */
 export async function orderView(order: OrderDoc, now = new Date()) {
-  const [restaurant, courier] = await Promise.all([
+  const [restaurant, courier, complaint] = await Promise.all([
     RestaurantModel.findById(order.restaurantId),
     order.courierId ? CourierModel.findById(order.courierId) : null,
+    ComplaintModel.findOne({ orderId: order._id }).sort({ createdAt: -1 }).select('_id status'),
   ]);
   if (!restaurant) throw notFound('Restaurant not found');
 
@@ -57,7 +64,10 @@ export async function orderView(order: OrderDoc, now = new Date()) {
       changeAddress: ruleJson(canChangeAddress(order, courierLocation)),
       chatRestaurant: ruleJson(canChat(order, 'restaurant')),
       chatCourier: ruleJson(canChat(order, 'courier')),
+      complain: complainJson(canComplain(order, now)),
     },
+    /** The latest report on this order, so the app can link to it instead of a new one. */
+    complaint: complaint && { id: String(complaint._id), status: complaint.status },
     serverTime: now.toISOString(),
   };
 }

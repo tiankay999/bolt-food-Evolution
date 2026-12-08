@@ -1,4 +1,17 @@
-import type { Allergen, DiscountType, LatLng, OrderStatus, PaymentType, Pesewas, Role, SavedAddress, VehicleType } from './domain';
+import type {
+  Allergen,
+  ComplaintStatus,
+  ComplaintType,
+  DiscountType,
+  LatLng,
+  OrderStatus,
+  PaymentType,
+  Pesewas,
+  RefundMethod,
+  Role,
+  SavedAddress,
+  VehicleType,
+} from './domain';
 
 /** User as returned by the server (passwordHash is never sent). */
 export interface User {
@@ -10,6 +23,8 @@ export interface User {
   allergies: Allergen[];
   isStudent: boolean;
   completedOrders: number;
+  /** FR-4.6: refunds taken as Bolt credit (pesewas). */
+  boltCredit: number;
   savedAddresses: SavedAddress[];
   restaurantId?: string;
   createdAt: string;
@@ -206,7 +221,16 @@ export interface OrderView extends Omit<Order, 'restaurantId'> {
     expiresAt: string;
     secondsLeft: number;
   } | null;
-  rules: { freeCancel: RuleResult; changeAddress: RuleResult; chatRestaurant: RuleResult; chatCourier: RuleResult };
+  rules: {
+    freeCancel: RuleResult;
+    changeAddress: RuleResult;
+    chatRestaurant: RuleResult;
+    chatCourier: RuleResult;
+    /** FR-4.1: report an issue within 24 h of delivery. */
+    complain: { allowed: boolean; reason?: string; deadline?: string };
+  };
+  /** Latest report on this order, if any. */
+  complaint: { id: string; status: ComplaintStatus } | null;
   serverTime: string;
 }
 
@@ -269,4 +293,79 @@ export interface KitchenOrder {
   readyAt?: string;
   courier: { firstName: string; vehicleModel: string; plate: string; arrivesAt: string | null; atRestaurant: boolean } | null;
   markReady: { allowed: boolean; reason?: string };
+}
+
+// ---- Complaints (FR-4) ----
+
+export interface ComplaintMessage {
+  id: string;
+  senderRole: Role | 'bot' | 'system';
+  senderId?: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ComplaintSummary {
+  id: string;
+  orderId: string;
+  type: ComplaintType;
+  typeLabel: string;
+  status: ComplaintStatus;
+  description: string;
+  escalated: boolean;
+  createdAt: string;
+  restaurantName: string;
+}
+
+/** GET /complaints/:id */
+export interface ComplaintDetail extends Omit<ComplaintSummary, 'restaurantName'> {
+  wholeOrderMissing: boolean;
+  photoUrls: string[];
+  refundMethod: RefundMethod;
+  botExchanges: number;
+  escalationReason?: string;
+  escalationLabel: string | null;
+  refundedAt?: string;
+  resolvedAt?: string;
+  resolution?: { note: string; refundAmount: Pesewas; refundMethod: RefundMethod };
+  order: {
+    id: string;
+    restaurant: { name: string; photo: string };
+    items: { name: string; quantity: number; lineTotal: Pesewas }[];
+    total: Pesewas;
+    deliveryFee: Pesewas;
+    paymentLabel: string;
+    deliveredAt?: string;
+    deliveredWith?: 'pin' | 'photo';
+    createdAt: string;
+    refundable: Pesewas;
+  };
+  customer: { name: string; email: string } | null;
+  messages: ComplaintMessage[];
+  timeline: { received: string; underReview: string | null; resolved: string | null };
+  canChangeRefundMethod: boolean;
+  canRefund: boolean;
+  canResolve: boolean;
+  canMessage: boolean;
+  botExchangesLeft: number;
+  suggestions: string[];
+}
+
+/** GET /agent/complaints */
+export interface AgentQueueItem {
+  id: string;
+  type: ComplaintType;
+  typeLabel: string;
+  status: ComplaintStatus;
+  description: string;
+  photoCount: number;
+  escalatedAt?: string;
+  escalationLabel: string | null;
+  urgent: boolean;
+  refundMethod: RefundMethod;
+  refunded: boolean;
+  resolvedAt?: string;
+  customerName: string;
+  restaurantName: string;
+  orderTotal: Pesewas;
 }
