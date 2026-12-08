@@ -71,12 +71,23 @@ The seed also creates `courier2@demo.com` to `courier4@demo.com`, plus 6 Accra r
 | POST | /orders/:id/branch-decision | Customer | `{ decision: "accept" \| "cancel" }` within the 3-minute window (FR-1.6) |
 | PUT | /orders/:id/live-location | Customer | `{ lat, lng }` or `{ share: false }`: live GPS for the final leg (FR-2.4) |
 | GET, POST | /orders/:id/chat/:thread | Order participants | `thread` = `restaurant` (until ready) or `courier` (pick-up to delivery). Agents can read only |
+| POST | /orders/:id/verify-pin | Courier on the order | `{ pin }`: delivers the order. Single use; locks after 5 wrong tries (FR-3.2) |
+| POST | /orders/:id/proof-photo | Courier on the order | Multipart `photo` (JPEG/PNG/WebP/HEIC, max 8 MB): delivers the order (FR-3.3) |
+| GET | /orders/:id/proof-photo | Order participants | The proof photo (never served publicly) |
+| POST | /orders/:id/pickup | Courier on the order | Food collected at the restaurant |
+| GET | /courier/orders/current | Courier | The courier's assigned order |
+| GET | /restaurant/orders | Restaurant | Kitchen queue with customer allergies |
+| POST | /orders/:id/accept | Restaurant | Accept and start preparing |
+| PATCH | /orders/:id/items/:itemId | Restaurant | `{ checked }`: item checklist |
+| POST | /orders/:id/ready | Restaurant | Refused until every item is ticked (FR-3.4) |
 | POST | /demo/orders/:id/make-late | Agent, or customer in demo mode | `{ minutes?, pastGrace? }`: delay the order (real minutes, default 20); `pastGrace` unlocks free cancel |
 | POST | /demo/orders/:id/branch-change | Agent, or customer in demo mode | Move the order to another branch; the customer has 3 minutes to answer |
 | POST | /demo/orders/:id/assign-courier | Agent, or customer in demo mode | Dispatch a courier now |
 | POST | /demo/orders/:id/arrive | Agent, or customer in demo mode | Skip ahead: courier at the door |
 
 Errors always look like `{ "error": { "code": "...", "message": "..." } }`.
+
+**Proof of delivery (FR-3.5):** an order can never be saved as `delivered` unless the PIN was used or a proof photo was uploaded. The Order model enforces this, so no code path can skip it. Photos are stored in `server/uploads/` (or `UPLOAD_DIR`), which git ignores.
 
 ### Real time and the simulator
 
@@ -95,7 +106,7 @@ A built-in simulator plays the restaurant and the couriers:
 1. It accepts and prepares the order.
 2. It dispatches the nearest courier so they reach the branch when the food is ready (never more than 5 minutes after).
 3. It moves the courier in a straight line to the customer.
-4. It stops at the door, because delivery needs the PIN or a photo.
+4. It stops at the door, because delivery needs the PIN or a photo. Once restaurant staff start an order's checklist, the simulator stops marking that order ready and leaves it to them.
 
 `SIM_SPEED=10` in `.env` runs it ten times faster for a short demo. See `server/.env.example`.
 

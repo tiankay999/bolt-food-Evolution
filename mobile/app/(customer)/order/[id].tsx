@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
 import { cancelOrder, changeAddress, decideBranchChange, fetchOrder, loadPin } from '@/api/orders';
-import { AppText, Banner, Card, Header, ListRow, Money, OptionSheet, ProgressBar } from '@/components';
+import { AppText, Banner, CallSheet, Card, Header, ListRow, Money, OptionSheet, ProgressBar } from '@/components';
 import { BranchChangeModal } from '@/components/order/BranchChangeModal';
 import { CourierStrip } from '@/components/order/CourierStrip';
 import { LiveLocationToggle } from '@/components/order/LiveLocationToggle';
@@ -51,6 +51,7 @@ export default function OrderScreen() {
   const [live, setLive] = useState<Live>({});
   const [myLocation, setMyLocation] = useState<LatLng | null>(null);
   const [addressSheet, setAddressSheet] = useState(false);
+  const [calling, setCalling] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -172,7 +173,14 @@ export default function OrderScreen() {
   }
 
   const openChat = (thread: 'restaurant' | 'courier') =>
-    router.push({ pathname: '/chat/[id]', params: { id, thread } });
+    router.push({
+      pathname: '/chat/[id]',
+      params: {
+        id,
+        thread,
+        title: `Chat with ${thread === 'courier' ? (order.courier?.firstName ?? 'your courier') : order.restaurant.name}`,
+      },
+    });
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
@@ -216,7 +224,15 @@ export default function OrderScreen() {
             }
           />
         )}
-        {order.status === 'delivered' && <Banner tone="success" title="Delivered. Enjoy your meal!" />}
+        {order.status === 'delivered' && (
+          <Banner
+            tone="success"
+            title="Delivered. Enjoy your meal!"
+            message={order.deliveredWith === 'photo' ? 'Your courier left a photo at your door.' : 'Confirmed with your PIN.'}
+            actionLabel="Details"
+            onAction={() => router.push({ pathname: '/arriving/[id]', params: { id } })}
+          />
+        )}
         {actionError && <Banner tone="danger" title={actionError} />}
 
         {/* ETA + status */}
@@ -251,12 +267,8 @@ export default function OrderScreen() {
           <CourierStrip
             courier={order.courier}
             chatDisabled={!chatCourier.allowed}
-            onCall={() =>
-              notify(
-                `Call ${order.courier!.firstName}`,
-                `Calls go through a privacy number: ${order.courier!.maskedPhone}. Neither of you sees the other's real number.`,
-              )
-            }
+            onCall={() => setCalling(true)}
+            onOpen={() => router.push({ pathname: '/rider/[id]', params: { id } })}
             onChat={() => (chatCourier.allowed ? openChat('courier') : notify('Chat not open yet', chatCourier.reason))}
           />
         )}
@@ -271,8 +283,25 @@ export default function OrderScreen() {
           </Card>
         )}
 
+        {/* Courier near: the PIN and photo screen (FR-3) */}
+        {withCourier && (
+          <Card
+            style={styles.arriving}
+            onPress={() => router.push({ pathname: '/arriving/[id]', params: { id } })}
+            accessibilityLabel="Your courier is arriving. Show the delivery PIN">
+            <Ionicons name="keypad" size={22} color={colors.onGreen} />
+            <View style={styles.flex}>
+              <Text style={styles.arrivingTitle}>
+                {order.status === 'arriving' ? 'Your courier is almost there' : 'Your food is on the way'}
+              </Text>
+              <Text style={styles.arrivingText}>Show your delivery PIN</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.onGreen} />
+          </Card>
+        )}
+
         {/* Delivery PIN (FR-3.1) */}
-        {data.pin && active && (
+        {data.pin && active && !withCourier && (
           <Card style={styles.pinCard}>
             <View style={styles.flex}>
               <AppText variant="caption">DELIVERY PIN</AppText>
@@ -370,6 +399,15 @@ export default function OrderScreen() {
         </Card>
       </ScrollView>
 
+      {order.courier && (
+        <CallSheet
+          visible={calling}
+          name={order.courier.firstName}
+          maskedPhone={order.courier.maskedPhone}
+          onClose={() => setCalling(false)}
+        />
+      )}
+
       <OptionSheet
         visible={addressSheet}
         title="Deliver to"
@@ -423,6 +461,9 @@ const styles = StyleSheet.create({
   etaRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   etaTime: { color: colors.text, fontSize: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
   etaIn: { color: colors.textSecondary, fontSize: 16 },
+  arriving: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.green },
+  arrivingTitle: { color: colors.onGreen, fontSize: 16, fontWeight: '700' },
+  arrivingText: { color: colors.onGreen, fontSize: 14, marginTop: 2 },
   dispatch: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   pinCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: `${colors.green}59` },
   pin: {

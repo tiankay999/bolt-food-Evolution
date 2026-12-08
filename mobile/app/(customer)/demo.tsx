@@ -48,7 +48,7 @@ const CONTROLS: Control[] = [
     action: 'assign-courier',
     icon: 'bicycle-outline',
     title: 'Assign a courier now',
-    subtitle: 'Skips the planned dispatch time (FR-2.2).',
+    subtitle: 'Skips the planned dispatch time (FR-2.2). Goes to courier@demo.com first, so the courier app shows it.',
   },
   {
     key: 'arrive',
