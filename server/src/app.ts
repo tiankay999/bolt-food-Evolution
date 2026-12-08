@@ -5,6 +5,8 @@ import { errorHandler, notFoundHandler } from './middleware/errors';
 import { authRouter } from './routes/auth';
 import { healthRouter } from './routes/health';
 import { meRouter } from './routes/me';
+import { menuItemsRouter } from './routes/menuItems';
+import { restaurantsRouter } from './routes/restaurants';
 
 /** Builds the Express app without starting it (so tests can import it). */
 export function createApp() {
@@ -16,6 +18,8 @@ export function createApp() {
   app.use('/health', healthRouter);
   app.use('/auth', authRouter);
   app.use('/me', meRouter);
+  app.use('/restaurants', restaurantsRouter);
+  app.use('/menu-items', menuItemsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

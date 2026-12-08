@@ -30,6 +30,8 @@ const menuItemSchema = new Schema(
     category: { type: String, default: 'Mains' },
     photo: { type: String, default: '' },
     basePrice: pesewas(),
+    rating: { type: Number, min: 0, max: 5, default: 0 },
+    ratingCount: { type: Number, min: 0, default: 0 },
     ingredients: { type: [ingredientSchema], default: [] },
     available: { type: Boolean, default: true },
   },

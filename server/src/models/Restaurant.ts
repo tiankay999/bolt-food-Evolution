@@ -21,6 +21,8 @@ const restaurantSchema = new Schema(
     name: { type: String, required: true, trim: true },
     cuisine: { type: String, required: true, trim: true },
     logo: { type: String, default: '' },
+    /** Cover photo URL for the list and restaurant header. Empty = the app shows a placeholder. */
+    photo: { type: String, default: '' },
     rating: { type: Number, min: 0, max: 5, default: 0 },
     branches: {
       type: [branchSchema],

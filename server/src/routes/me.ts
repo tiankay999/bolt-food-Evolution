@@ -17,13 +17,17 @@ meRouter.get('/', async (req, res) => {
   res.json({ user });
 });
 
-/** Profile edits: allergies (FR-5.3) and saved addresses with landmarks (FR-2.5). */
+/** Profile edits: allergies (FR-5.3), student status (FR-6.3) and saved addresses with landmarks (FR-2.5). */
 meRouter.patch('/', async (req, res) => {
   const body = asObject(req.body);
-  onlyKeys(body, ['allergies', 'savedAddresses']);
+  onlyKeys(body, ['allergies', 'isStudent', 'savedAddresses']);
 
-  const update: { allergies?: Allergen[]; savedAddresses?: SavedAddress[] } = {};
+  const update: { allergies?: Allergen[]; isStudent?: boolean; savedAddresses?: SavedAddress[] } = {};
   if (body.allergies !== undefined) update.allergies = parseAllergies(body.allergies);
+  if (body.isStudent !== undefined) {
+    if (typeof body.isStudent !== 'boolean') throw badRequest('isStudent must be true or false');
+    update.isStudent = body.isStudent;
+  }
   if (body.savedAddresses !== undefined) update.savedAddresses = parseAddresses(body.savedAddresses);
 
   const user = await UserModel.findByIdAndUpdate(authUser(req).id, update, {
