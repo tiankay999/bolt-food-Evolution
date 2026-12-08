@@ -8,6 +8,8 @@ import type { Allergen, Pesewas, Role, SavedAddress, VehicleType } from '../type
 export const ghs = (cedis: number): Pesewas => Math.round(cedis * 100);
 
 export const DEMO_PASSWORD = 'demo1234';
+/** Demo controls send couriers to this account first, so the courier app has something to show. */
+export const DEMO_COURIER_EMAIL = 'courier@demo.com';
 
 interface SeedIngredient {
   name: string;

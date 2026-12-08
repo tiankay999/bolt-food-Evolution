@@ -169,6 +169,8 @@ const orderSchema = new Schema(
     dispatchAt: { type: Date },
     acceptedAt: { type: Date },
     readyAt: { type: Date },
+    /** Restaurant staff member who started the checklist. The simulator then leaves the kitchen to them. */
+    kitchenHandledBy: { type: Schema.Types.ObjectId, ref: 'User' },
     courierAssignedAt: { type: Date },
     pickedUpAt: { type: Date },
     tracking: { type: trackingSchema },
@@ -176,10 +178,16 @@ const orderSchema = new Schema(
     customerLocation: { type: latLngSchema },
     branchChange: { type: branchChangeSchema },
 
-    /** bcrypt hash of the 4-digit delivery PIN (FR-3.1). Never sent to clients. */
+    /** bcrypt hash of the 4-digit delivery PIN (FR-3.1). Never sent to clients. Cleared once used. */
     pinHash: { type: String },
+    /** Set when the right PIN is entered: the PIN can't be used again (single use, NFR-S4). */
     pinUsedAt: { type: Date },
+    /** Wrong PIN entries. After PIN_RULES.maxAttempts the PIN locks and only a photo can prove delivery. */
+    pinAttempts: { type: Number, default: 0, min: 0 },
+    /** API path of the proof photo (auth required to view). */
     proofPhotoUrl: { type: String },
+    /** File name on disk. Never sent to clients. */
+    proofPhotoFile: { type: String },
     deliveredWith: { type: String, enum: DELIVERY_PROOF_METHODS },
     deliveredAt: { type: Date },
 
@@ -191,10 +199,21 @@ const orderSchema = new Schema(
     timestamps: true,
     // The simulator and the API both save orders: a stale save fails instead of overwriting.
     optimisticConcurrency: true,
-    toJSON: jsonOptions(['pinHash']),
-    toObject: jsonOptions(['pinHash']),
+    toJSON: jsonOptions(['pinHash', 'proofPhotoFile']),
+    toObject: jsonOptions(['pinHash', 'proofPhotoFile']),
   },
 );
+
+/**
+ * FR-3.5: an order can never be saved as delivered without a used PIN or a proof photo,
+ * whatever code path tries it.
+ */
+orderSchema.pre('validate', function (this: HydratedDocument<InferSchemaType<typeof orderSchema>>) {
+  if (this.status !== 'delivered') return;
+  const proven =
+    (this.deliveredWith === 'pin' && !!this.pinUsedAt) || (this.deliveredWith === 'photo' && !!this.proofPhotoFile);
+  if (!proven) this.invalidate('status', 'An order can only be delivered with the customer PIN or a proof photo.');
+});
 
 export type Order = InferSchemaType<typeof orderSchema>;
 export type OrderDoc = HydratedDocument<Order>;

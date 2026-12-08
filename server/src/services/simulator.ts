@@ -11,6 +11,7 @@ import {
   computeEta,
   courierPosition,
   markReady,
+  recordPrepTime,
   publishCourierLocation,
   publishEta,
   publishUpdate,
@@ -79,7 +80,8 @@ async function advance(order: OrderDoc, restaurant: RestaurantDoc, now: Date) {
     setStatus(order, 'preparing', now);
     updates.push('preparing');
   }
-  if (order.status === 'preparing' && order.predictedReadyAt && t >= order.predictedReadyAt.getTime()) {
+  // Once restaurant staff start the checklist, marking ready is theirs (FR-3.4).
+  if (order.status === 'preparing' && !order.kitchenHandledBy && order.predictedReadyAt && t >= order.predictedReadyAt.getTime()) {
     markReady(order, now);
     updates.push('ready');
   }
@@ -117,6 +119,7 @@ async function advance(order: OrderDoc, restaurant: RestaurantDoc, now: Date) {
   if (etaChanged) order.eta = eta;
 
   if (order.isModified()) await order.save();
+  if (updates.includes('ready')) await recordPrepTime(order);
 
   // Courier marker
   const pos = courierPosition(order, now);

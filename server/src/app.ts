@@ -5,6 +5,8 @@ import { errorHandler, notFoundHandler } from './middleware/errors';
 import { authRouter } from './routes/auth';
 import { chatRouter } from './routes/chat';
 import { demoRouter } from './routes/demo';
+import { orderActionsRouter } from './routes/orderActions';
+import { courierRouter, restaurantRouter } from './routes/staff';
 import { healthRouter } from './routes/health';
 import { meRouter } from './routes/me';
 import { menuItemsRouter } from './routes/menuItems';
@@ -23,8 +25,12 @@ export function createApp() {
   app.use('/me', meRouter);
   app.use('/restaurants', restaurantsRouter);
   app.use('/menu-items', menuItemsRouter);
-  app.use('/orders', chatRouter); // all participant roles; before the customer-only router
+  // Routes for every participant role go before the customer-only orders router.
+  app.use('/orders', chatRouter);
+  app.use('/orders', orderActionsRouter);
   app.use('/orders', ordersRouter);
+  app.use('/courier', courierRouter);
+  app.use('/restaurant', restaurantRouter);
   app.use('/demo', demoRouter);
 
   app.use(notFoundHandler);

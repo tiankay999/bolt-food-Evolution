@@ -2,10 +2,10 @@ import type { Server as HttpServer } from 'http';
 import { isValidObjectId } from 'mongoose';
 import { Server, type Socket } from 'socket.io';
 
-import { OrderModel } from '../models';
+import { CourierModel, OrderModel, UserModel } from '../models';
 import { verifyToken, type AuthUser } from '../services/auth.service';
 import { orderRole, parseThread, sendMessage } from '../services/chat';
-import { attachRealtime, orderRoom } from '../services/realtime';
+import { attachRealtime, courierRoom, orderRoom, restaurantRoom } from '../services/realtime';
 import { HttpError } from '../utils/httpError';
 
 /**
@@ -15,6 +15,8 @@ import { HttpError } from '../utils/httpError';
  * Client → server
  *   order:join  (orderId, ack)            ack({ ok }) or ack({ error })
  *   order:leave (orderId)
+ * Restaurant staff also join restaurant:<id> and couriers courier:<id> automatically,
+ * and get order:update there for every order of theirs.
  *   chat:send   ({ orderId, thread, text }, ack)
  * Server → client (room order:<id>)
  *   order:update  { orderId, type, status }  → re-fetch GET /orders/:id
@@ -38,6 +40,21 @@ function errorText(err: unknown) {
   return 'Something went wrong';
 }
 
+async function joinStaffRoom(socket: Socket) {
+  try {
+    const user = userOf(socket);
+    if (user.role === 'restaurant') {
+      const staff = await UserModel.findById(user.id).select('restaurantId');
+      if (staff?.restaurantId) await socket.join(restaurantRoom(String(staff.restaurantId)));
+    } else if (user.role === 'courier') {
+      const courier = await CourierModel.findOne({ userId: user.id }).select('_id');
+      if (courier) await socket.join(courierRoom(String(courier._id)));
+    }
+  } catch (err) {
+    console.error('Socket: could not join staff room:', err);
+  }
+}
+
 export function createSocketServer(http: HttpServer) {
   const io = new Server(http, { cors: { origin: '*' } });
 
@@ -50,6 +67,8 @@ export function createSocketServer(http: HttpServer) {
   });
 
   io.on('connection', (socket) => {
+    void joinStaffRoom(socket);
+
     socket.on('order:join', async (orderId: unknown, rawAck: unknown) => {
       const ack = safeAck(rawAck);
       try {

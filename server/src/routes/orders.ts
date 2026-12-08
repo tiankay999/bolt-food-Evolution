@@ -120,6 +120,7 @@ ordersRouter.post('/', async (req, res) => {
     pinHash: await hashPin(pin),
   });
 
+  publishUpdate(order, 'placed'); // the restaurant's queue
   res.status(201).json({ order, pin });
 });
 

@@ -1,4 +1,4 @@
-import { CourierModel, RestaurantModel, type OrderDoc, type RestaurantDoc } from '../models';
+import { CourierModel, RestaurantModel, UserModel, type OrderDoc, type RestaurantDoc } from '../models';
 import { sim, simMs } from '../config/sim';
 import type { LatLng, OrderStatus } from '../types/domain';
 import { badRequest } from '../utils/httpError';
@@ -6,7 +6,7 @@ import { chooseCourier, deliveryEta } from './dispatch';
 import { ETA_RULES, travelMinutes } from './eta';
 import { distanceKm } from './geo';
 import { fullRefund, ORDER_RULES } from './orderRules';
-import { emitToOrder } from './realtime';
+import { courierRoom, emitToOrder, emitToRoom, restaurantRoom } from './realtime';
 
 /**
  * Everything that moves an order forward. Used by the simulator, the demo controls and
@@ -75,7 +75,7 @@ export function lateMinutes(order: { eta?: Date | null; promisedEta?: Date | nul
 }
 
 /** FR-2.2: assign the nearest free courier and send them to the branch. Returns false if nobody is free. */
-export async function assignCourier(order: OrderDoc, branch: LatLng, now: Date): Promise<boolean> {
+export async function assignCourier(order: OrderDoc, branch: LatLng, now: Date, preferCourierId?: string): Promise<boolean> {
   if (order.courierId) return true;
   const free = await CourierModel.find({ available: true });
   // Nearest first (chooseCourier picks the nearest; repeat to rank them).
@@ -85,6 +85,8 @@ export async function assignCourier(order: OrderDoc, branch: LatLng, now: Date):
     ranked.push({ id: pick.courier.id, minutes: pick.minutes });
     pick.courier.available = false;
   }
+  // Demo controls can ask for a specific courier (the demo courier account) to go first.
+  if (preferCourierId) ranked.sort((a, b) => Number(b.id === preferCourierId) - Number(a.id === preferCourierId));
 
   // Claim atomically so two orders can't grab the same courier.
   for (const { id, minutes } of ranked) {
@@ -115,10 +117,50 @@ export async function releaseCourier(order: OrderDoc, at?: LatLng | null) {
 }
 
 /** FR-3.4 (simulated restaurant): tick every item before the food can be ready. */
-export function markReady(order: OrderDoc, now: Date) {
+export function markReady(order: OrderDoc, now: Date, byUserId?: string) {
   for (const item of order.items) item.checked = true;
   order.readyAt = now;
   advanceTo(order, 'ready', now);
+  if (byUserId) order.events[order.events.length - 1].byUserId = byUserId as never;
+}
+
+/** FR-2.1: the actual prep time feeds the restaurant's prediction for the next orders. */
+export async function recordPrepTime(order: OrderDoc) {
+  const start = order.acceptedAt ?? order.createdAt;
+  if (!order.readyAt || !start) return;
+  const minutes = Math.round((order.readyAt.getTime() - start.getTime()) / simMs(1));
+  if (minutes < 1 || minutes > 180) return;
+  await RestaurantModel.updateOne(
+    { _id: order.restaurantId },
+    { $push: { prepHistoryMinutes: { $each: [minutes], $slice: -50 } } },
+  );
+}
+
+/**
+ * FR-3.2 / 3.3 / 3.5: the only way an order becomes delivered. The caller must already have
+ * set pinUsedAt (PIN) or proofPhotoFile (photo); the Order model refuses the save otherwise.
+ */
+export function markDelivered(order: OrderDoc, method: 'pin' | 'photo', now: Date, byUserId?: string) {
+  const proven = method === 'pin' ? !!order.pinUsedAt : !!order.proofPhotoFile;
+  if (!proven) throw badRequest('Delivery needs the customer PIN or a proof photo.');
+  if (!['picked_up', 'arriving'].includes(order.status)) throw badRequest('The courier does not have this order.');
+  order.deliveredWith = method;
+  order.deliveredAt = now;
+  order.eta = now;
+  advanceTo(order, 'delivered', now);
+  if (byUserId) order.events[order.events.length - 1].byUserId = byUserId as never;
+  addEvent(order, 'delivered_with', now, { method }, byUserId);
+}
+
+/** After a delivery is saved: free the courier at the door and count the order for loyalty (FR-6.3). */
+export async function afterDelivered(order: OrderDoc) {
+  if (order.courierId) {
+    await CourierModel.updateOne(
+      { _id: order.courierId },
+      { available: true, location: { lat: order.address.lat, lng: order.address.lng }, $inc: { deliveries: 1 } },
+    );
+  }
+  await UserModel.updateOne({ _id: order.customerId }, { $inc: { completedOrders: 1 } });
 }
 
 export function startDeliveryLeg(order: OrderDoc, branch: LatLng, now: Date) {
@@ -157,7 +199,11 @@ export async function loadRestaurant(order: OrderDoc) {
 
 /** Something changed: clients re-fetch the order. */
 export function publishUpdate(order: OrderDoc, type: string) {
-  emitToOrder(order.id, 'order:update', { type, status: order.status });
+  const payload = { type, status: order.status };
+  emitToOrder(order.id, 'order:update', payload);
+  // Staff screens list several orders: they listen on their own room.
+  emitToRoom(restaurantRoom(String(order.restaurantId)), 'order:update', { orderId: order.id, ...payload });
+  if (order.courierId) emitToRoom(courierRoom(String(order.courierId)), 'order:update', { orderId: order.id, ...payload });
 }
 
 export function publishEta(order: OrderDoc) {

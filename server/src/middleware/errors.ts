@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { MulterError } from 'multer';
 
 import { HttpError } from '../utils/httpError';
 
@@ -18,6 +19,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof mongoose.Error.ValidationError) {
     const details = Object.fromEntries(Object.entries(err.errors).map(([k, v]) => [k, v.message]));
     return res.status(400).json({ error: { code: 'validation_failed', message: 'Invalid data', details } });
+  }
+
+  if (err instanceof MulterError) {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'The photo is too large (max 8 MB).' : `Upload failed: ${err.message}`;
+    return res.status(400).json({ error: { code: 'upload_failed', message } });
   }
 
   if (err instanceof mongoose.Error.VersionError) {

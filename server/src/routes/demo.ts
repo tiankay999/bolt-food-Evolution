@@ -4,7 +4,8 @@ import { isValidObjectId } from 'mongoose';
 import { env } from '../config/env';
 import { simMs } from '../config/sim';
 import { authUser, requireAuth, requireRole } from '../middleware/auth';
-import type { OrderDoc } from '../models';
+import { CourierModel, UserModel, type OrderDoc } from '../models';
+import { DEMO_COURIER_EMAIL } from '../seed/data';
 import { distanceKm } from '../services/geo';
 import {
   addEvent,
@@ -39,6 +40,13 @@ function filterFor(req: Request) {
   if (user.role === 'agent') return { _id: req.params.id };
   if (!env.demoMode) throw forbidden('Demo controls are turned off on this server.');
   return { _id: req.params.id, customerId: user.id };
+}
+
+/** Demo dispatch goes to the demo courier account first, so the courier app shows the order. */
+async function demoCourierId() {
+  const user = await UserModel.findOne({ email: DEMO_COURIER_EMAIL }).select('_id');
+  const courier = user && (await CourierModel.findOne({ userId: user._id }).select('_id'));
+  return courier ? String(courier._id) : undefined;
 }
 
 function assertActive(order: OrderDoc) {
@@ -111,7 +119,7 @@ demoRouter.post('/orders/:id/assign-courier', async (req, res) => {
     assertActive(o);
     if (o.courierId) throw badRequest('A courier is already assigned.');
     const branch = branchOf(o, await loadRestaurant(o));
-    if (!(await assignCourier(o, branch, now))) throw badRequest('No courier is free right now. Try again in a moment.');
+    if (!(await assignCourier(o, branch, now, await demoCourierId()))) throw badRequest('No courier is free right now. Try again in a moment.');
     o.dispatchAt = now;
     o.eta = computeEta(o, branch, now);
   });
@@ -126,7 +134,7 @@ demoRouter.post('/orders/:id/arrive', async (req, res) => {
     assertActive(o);
     if (o.branchChange?.status === 'pending') throw badRequest('Answer the branch change first.');
     const branch = branchOf(o, await loadRestaurant(o));
-    if (!o.courierId && !(await assignCourier(o, branch, now))) throw badRequest('No courier is free right now.');
+    if (!o.courierId && !(await assignCourier(o, branch, now, await demoCourierId()))) throw badRequest('No courier is free right now.');
     if (!o.readyAt) markReady(o, now);
     if (!o.pickedUpAt) startDeliveryLeg(o, branch, now);
     advanceTo(o, 'arriving', now);

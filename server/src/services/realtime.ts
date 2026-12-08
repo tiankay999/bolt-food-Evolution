@@ -11,6 +11,14 @@ export function attachRealtime(server: Server | null) {
 }
 
 export const orderRoom = (orderId: string) => `order:${orderId}`;
+/** Restaurant staff: every order of their restaurant. */
+export const restaurantRoom = (restaurantId: string) => `restaurant:${restaurantId}`;
+/** A courier: the orders assigned to them. */
+export const courierRoom = (courierId: string) => `courier:${courierId}`;
+
+export function emitToRoom(room: string, event: string, payload: Record<string, unknown>) {
+  io?.to(room).emit(event, payload);
+}
 
 export function emitToOrder(orderId: string, event: string, payload: Record<string, unknown>) {
   io?.to(orderRoom(orderId)).emit(event, { orderId, ...payload });
