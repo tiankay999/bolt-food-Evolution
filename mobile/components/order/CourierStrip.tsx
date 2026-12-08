@@ -34,42 +34,52 @@ export function CourierStrip({
   courier,
   onCall,
   onChat,
+  onOpen,
   chatDisabled,
 }: {
   courier: CourierProfile;
   onCall: () => void;
   onChat: () => void;
+  /** Tap on the courier opens the full "Your courier" screen. */
+  onOpen?: () => void;
   chatDisabled?: boolean;
 }) {
   return (
     <View style={styles.card}>
-      {courier.photo ? (
-        <Image source={courier.photo} style={styles.avatar} accessibilityLabel={`Photo of ${courier.firstName}`} />
-      ) : (
-        <View style={[styles.avatar, styles.initials]}>
-          <Text style={styles.initialsText}>{courier.firstName.slice(0, 2).toUpperCase()}</Text>
-        </View>
-      )}
+      <Pressable
+        onPress={onOpen}
+        disabled={!onOpen}
+        accessibilityRole={onOpen ? 'button' : undefined}
+        accessibilityLabel={`Your courier ${courier.firstName}, see details`}
+        style={({ pressed }) => [styles.open, pressed && { opacity: 0.7 }]}>
+        {courier.photo ? (
+          <Image source={courier.photo} style={styles.avatar} accessibilityLabel={`Photo of ${courier.firstName}`} />
+        ) : (
+          <View style={[styles.avatar, styles.initials]}>
+            <Text style={styles.initialsText}>{courier.firstName.slice(0, 2).toUpperCase()}</Text>
+          </View>
+        )}
 
-      <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>
-          {courier.firstName}
-        </Text>
-        <View style={styles.ratingRow}>
-          <Ionicons name="star" size={13} color={colors.star} />
+        <View style={styles.info}>
+          <Text style={styles.name} numberOfLines={1}>
+            {courier.firstName}
+          </Text>
+          <View style={styles.ratingRow}>
+            <Ionicons name="star" size={13} color={colors.star} />
+            <Text style={styles.meta} numberOfLines={1}>
+              {courier.rating.toFixed(1)} · {courier.deliveries.toLocaleString()} deliveries
+            </Text>
+          </View>
           <Text style={styles.meta} numberOfLines={1}>
-            {courier.rating.toFixed(1)} · {courier.deliveries.toLocaleString()} deliveries
+            {courier.vehicleModel} · {VEHICLE[courier.vehicleType]}
           </Text>
+          <View style={styles.plate}>
+            <Text style={styles.plateText} numberOfLines={1}>
+              {courier.plate}
+            </Text>
+          </View>
         </View>
-        <Text style={styles.meta} numberOfLines={1}>
-          {courier.vehicleModel} · {VEHICLE[courier.vehicleType]}
-        </Text>
-        <View style={styles.plate}>
-          <Text style={styles.plateText} numberOfLines={1}>
-            {courier.plate}
-          </Text>
-        </View>
-      </View>
+      </Pressable>
 
       <View style={styles.actions}>
         <RoundButton icon="call" label={`Call ${courier.firstName}`} onPress={onCall} />
@@ -88,6 +98,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.card,
   },
+  open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatar: { width: 52, height: 52, borderRadius: 26 },
   initials: { backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
   initialsText: { color: colors.onGreen, fontSize: 18, fontWeight: '700' },

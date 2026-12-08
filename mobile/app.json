@@ -39,6 +39,14 @@
         {
           "locationWhenInUsePermission": "Bolt Food shares your location with your courier only while you have it turned on for the final part of a delivery."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Couriers take a photo at the door as proof of delivery when the customer can't give the PIN.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

@@ -13,7 +13,16 @@ import { Card } from '../Card';
  * FR-2.4: share live GPS with the courier for the final leg. Off by default; stops when
  * turned off, when the screen closes, or when the order leaves the final leg.
  */
-export function LiveLocationToggle({ orderId, onLocation }: { orderId: string; onLocation?: (p: LatLng | null) => void }) {
+export function LiveLocationToggle({
+  orderId,
+  onLocation,
+  disabledReason,
+}: {
+  orderId: string;
+  onLocation?: (p: LatLng | null) => void;
+  /** Set when sharing isn't possible yet (before pick-up): shown instead of the switch working. */
+  disabledReason?: string;
+}) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,14 +75,15 @@ export function LiveLocationToggle({ orderId, onLocation }: { orderId: string; o
       <View style={styles.text}>
         <AppText variant="bodyStrong">Share my live location</AppText>
         <AppText variant="small">
-          {on ? 'Your courier can see where you are until delivery.' : 'Helps your courier find you for the last few metres.'}
+          {disabledReason ??
+            (on ? 'Your courier can see where you are until delivery.' : 'Helps your courier find you for the last few metres.')}
         </AppText>
         {error && <AppText variant="small" style={{ color: colors.danger }}>{error}</AppText>}
       </View>
       <Switch
         value={on}
         onValueChange={toggle}
-        disabled={busy}
+        disabled={busy || !!disabledReason}
         trackColor={{ true: colors.green, false: colors.elevated }}
         thumbColor={colors.text}
         accessibilityLabel="Share my live location with the courier"

@@ -10,6 +10,8 @@ export interface OrderRoomHandlers {
   onEta?: (eta: string, lateMinutes: number) => void;
   onCourier?: (location: LatLng) => void;
   onChat?: (thread: ChatThread, message: ChatMessage) => void;
+  /** FR-2.4: the customer's live GPS (null when they stop sharing). */
+  onCustomerLocation?: (location: LatLng | null) => void;
 }
 
 /**
@@ -29,6 +31,9 @@ export function useOrderRoom(orderId: string | undefined, handlers: OrderRoomHan
       case 'order:courier':
         handlers.onCourier?.(payload.location as LatLng);
         break;
+      case 'order:customer-location':
+        handlers.onCustomerLocation?.((payload.location as LatLng | null) ?? null);
+        break;
       case 'chat:message':
         handlers.onChat?.(payload.thread as ChatThread, payload.message as ChatMessage);
         break;
@@ -46,7 +51,7 @@ export function useOrderRoom(orderId: string | undefined, handlers: OrderRoomHan
       if (!firstConnect) onReconnect();
       firstConnect = false;
     };
-    const events = ['order:update', 'order:eta', 'order:courier', 'chat:message'] as const;
+    const events = ['order:update', 'order:eta', 'order:courier', 'order:customer-location', 'chat:message'] as const;
     const listeners = events.map((e) => [e, (p: Record<string, unknown>) => onEvent(e, p)] as const);
 
     for (const [e, fn] of listeners) socket.on(e, fn);

@@ -156,6 +156,11 @@ export interface Order {
   refund?: { amount: Pesewas; method: string; status: string; reason: string };
   cancelReason?: string;
   shareLiveLocation?: boolean;
+  /** FR-3: how the delivery was proven. */
+  deliveredWith?: 'pin' | 'photo';
+  deliveredAt?: string;
+  /** API path of the proof photo (needs the auth header). */
+  proofPhotoUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -215,4 +220,53 @@ export interface ChatMessage {
   senderRole: Role;
   text: string;
   createdAt: string;
+}
+
+// ---- Courier and restaurant (FR-3) ----
+
+/** GET /courier/orders/current */
+export interface CourierOrder {
+  id: string;
+  status: OrderStatus;
+  createdAt: string;
+  restaurant: { id: string; name: string };
+  branch: LatLng & { id: string; name: string };
+  customer: { firstName: string };
+  address: SavedAddress;
+  customerLocation: LatLng | null;
+  items: { id: string; name: string; quantity: number }[];
+  specialInstructions: string;
+  tracking: OrderView['tracking'] | null;
+  courierLocation: LatLng | null;
+  eta?: string;
+  pin: { attemptsLeft: number; locked: boolean; used: boolean };
+  canPickUp: boolean;
+  canUploadProof: boolean;
+  deliveredWith: 'pin' | 'photo' | null;
+  deliveredAt: string | null;
+  cancelReason: string | null;
+}
+
+/** GET /restaurant/orders */
+export interface KitchenOrder {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  createdAt: string;
+  customer: { firstName: string };
+  customerAllergies: Allergen[];
+  specialInstructions: string;
+  items: {
+    id: string;
+    name: string;
+    quantity: number;
+    customizations: PricedCustomization[];
+    allergens: Allergen[];
+    specialInstructions: string;
+    checked: boolean;
+  }[];
+  predictedReadyAt?: string;
+  readyAt?: string;
+  courier: { firstName: string; vehicleModel: string; plate: string; arrivesAt: string | null; atRestaurant: boolean } | null;
+  markReady: { allowed: boolean; reason?: string };
 }
