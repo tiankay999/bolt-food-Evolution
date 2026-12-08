@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import * as authApi from '@/api/auth';
 import { ApiError, errorMessage, setUnauthorizedHandler } from '@/api/client';
+import { closeSocket } from '@/api/socket';
 import { clearToken, getToken, setToken } from '@/api/token';
 import type { User } from '@/types/api';
 import { useCart } from './cart';
@@ -64,6 +65,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
   signOut: async () => {
     await clearToken();
+    closeSocket();
     useCart.getState().clear();
     set({ status: 'signedOut', user: null, startupError: null });
   },

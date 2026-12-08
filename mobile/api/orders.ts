@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import type { PaymentType, SavedAddress } from '@/types/domain';
-import type { Order, Quote } from '@/types/api';
+import type { ChatMessage, ChatThread, Order, OrderView, Quote } from '@/types/api';
 import { api } from './client';
 
 export interface OrderRequest {
@@ -33,8 +33,55 @@ export async function fetchOrders() {
   return data.orders;
 }
 
-export async function fetchOrder(id: string) {
-  const { data } = await api.get<{ order: Order }>(`/orders/${id}`);
+export async function fetchOrder(id: string, signal?: AbortSignal) {
+  const { data } = await api.get<{ order: OrderView }>(`/orders/${id}`, { signal });
+  return data.order;
+}
+
+/** FR-1.3: allowed only when rules.freeCancel says so; the server checks again. */
+export async function cancelOrder(id: string) {
+  const { data } = await api.post<{ order: OrderView }>(`/orders/${id}/cancel`);
+  return data.order;
+}
+
+/** FR-1.4 */
+export async function changeAddress(id: string, address: SavedAddress) {
+  const { data } = await api.patch<{ order: OrderView }>(`/orders/${id}/address`, { address });
+  return data.order;
+}
+
+/** FR-1.6 */
+export async function decideBranchChange(id: string, decision: 'accept' | 'cancel') {
+  const { data } = await api.post<{ order: OrderView }>(`/orders/${id}/branch-decision`, { decision });
+  return data.order;
+}
+
+/** FR-2.4: live GPS for the final leg. */
+export async function shareLiveLocation(id: string, location: { lat: number; lng: number } | null) {
+  await api.put(`/orders/${id}/live-location`, location ?? { share: false });
+}
+
+// ---- Chat (FR-1.1 / 1.2) ----
+
+export async function fetchChat(id: string, thread: ChatThread, signal?: AbortSignal) {
+  const { data } = await api.get<{ messages: ChatMessage[]; canSend: boolean; reason?: string }>(
+    `/orders/${id}/chat/${thread}`,
+    { signal },
+  );
+  return data;
+}
+
+export async function postChat(id: string, thread: ChatThread, text: string) {
+  const { data } = await api.post<{ message: ChatMessage }>(`/orders/${id}/chat/${thread}`, { text });
+  return data.message;
+}
+
+// ---- Demo controls (Profile → Demo controls) ----
+
+export type DemoAction = 'make-late' | 'branch-change' | 'assign-courier' | 'arrive';
+
+export async function runDemo(id: string, action: DemoAction, body: Record<string, unknown> = {}) {
+  const { data } = await api.post<{ order: OrderView }>(`/demo/orders/${id}/${action}`, body);
   return data.order;
 }
 

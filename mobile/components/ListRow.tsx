@@ -15,26 +15,34 @@ interface ListRowProps {
   /** Defaults to true when the row is pressable. */
   chevron?: boolean;
   destructive?: boolean;
+  /** Shown but not pressable; put the reason in `subtitle`. */
+  disabled?: boolean;
 }
 
 /**
  * Icon + title/subtitle + optional right value + chevron.
  * Stack rows inside a <Card padded={false}>. There are no full-width dividers (Figma fix #6).
  */
-export function ListRow({ title, subtitle, icon, iconColor, right, onPress, chevron, destructive }: ListRowProps) {
-  const showChevron = chevron ?? !!onPress;
-  const titleColor = destructive ? colors.danger : colors.text;
+export function ListRow({ title, subtitle, icon, iconColor, right, onPress, chevron, destructive, disabled = false }: ListRowProps) {
+  const pressable = !!onPress && !disabled;
+  const showChevron = chevron ?? pressable;
+  const titleColor = disabled ? colors.textMuted : destructive ? colors.danger : colors.text;
 
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
+      disabled={!pressable}
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={onPress ? { disabled } : undefined}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {icon && (
         <View style={styles.iconWrap}>
-          <Ionicons name={icon} size={20} color={iconColor ?? (destructive ? colors.danger : colors.text)} />
+          <Ionicons
+            name={icon}
+            size={20}
+            color={disabled ? colors.textMuted : (iconColor ?? (destructive ? colors.danger : colors.text))}
+          />
         </View>
       )}
       <View style={styles.text}>

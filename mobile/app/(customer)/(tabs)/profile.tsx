@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
@@ -144,7 +145,12 @@ export default function ProfileScreen() {
       </Card>
 
       <Card padded={false}>
-        <ListRow icon="construct-outline" title="Demo controls" subtitle="Force late order, branch change, courier… (later phase)" />
+        <ListRow
+          icon="construct-outline"
+          title="Demo controls"
+          subtitle="Make an order late, change branch, assign a courier, arrive"
+          onPress={() => router.push('/demo')}
+        />
       </Card>
 
       <Button

@@ -1,4 +1,4 @@
-import type { Allergen, DiscountType, OrderStatus, PaymentType, Pesewas, Role, SavedAddress } from './domain';
+import type { Allergen, DiscountType, LatLng, OrderStatus, PaymentType, Pesewas, Role, SavedAddress, VehicleType } from './domain';
 
 /** User as returned by the server (passwordHash is never sent). */
 export interface User {
@@ -148,7 +148,71 @@ export interface Order {
   events: OrderEvent[];
   address: SavedAddress;
   eta?: string;
+  /** The time promised at checkout (top of the quoted range). Lateness is measured against it. */
+  promisedEta?: string;
   predictedReadyAt?: string;
+  /** FR-2.2: when a courier will be assigned. */
+  dispatchAt?: string;
+  refund?: { amount: Pesewas; method: string; status: string; reason: string };
+  cancelReason?: string;
+  shareLiveLocation?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+// ---- Live order (FR-1 / FR-2) ----
+
+/** Result of a server rule: the app never decides on its own (fix #3). */
+export interface RuleResult {
+  allowed: boolean;
+  reason?: string;
+  /** For time-based rules: when it becomes allowed (ISO). */
+  unlocksAt?: string;
+}
+
+export interface CourierProfile {
+  id: string;
+  firstName: string;
+  photo: string;
+  rating: number;
+  deliveries: number;
+  vehicleType: VehicleType;
+  vehicleModel: string;
+  plate: string;
+  /** Proxy number: the real one never reaches the app. */
+  maskedPhone: string;
+}
+
+export type TrackingLeg = 'to_branch' | 'waiting' | 'to_customer' | 'at_door';
+
+/** GET /orders/:id */
+export interface OrderView extends Omit<Order, 'restaurantId'> {
+  restaurantId: string;
+  restaurant: { id: string; name: string; cuisine: string; photo: string };
+  branch: LatLng & { id: string; name: string };
+  courier: CourierProfile | null;
+  courierLocation: LatLng | null;
+  tracking?: { leg: TrackingLeg; from: LatLng; to: LatLng; startAt: string; endAt: string };
+  lateMinutes: number;
+  branchChange: {
+    status: 'pending';
+    toBranch: LatLng & { id: string; name: string };
+    newEta: string;
+    expiresAt: string;
+    secondsLeft: number;
+  } | null;
+  rules: { freeCancel: RuleResult; changeAddress: RuleResult; chatRestaurant: RuleResult; chatCourier: RuleResult };
+  serverTime: string;
+}
+
+export type ChatThread = 'restaurant' | 'courier';
+
+export interface ChatMessage {
+  id: string;
+  threadType: string;
+  threadId: string;
+  senderId: string;
+  senderRole: Role;
+  text: string;
+  createdAt: string;
 }

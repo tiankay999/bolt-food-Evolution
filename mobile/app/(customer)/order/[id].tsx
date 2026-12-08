@@ -1,44 +1,102 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { fetchOrder, loadPin } from '@/api/orders';
-import { AppText, Banner, Card, Header, Money } from '@/components';
+import { errorMessage } from '@/api/client';
+import { cancelOrder, changeAddress, decideBranchChange, fetchOrder, loadPin } from '@/api/orders';
+import { AppText, Banner, Card, Header, ListRow, Money, OptionSheet, ProgressBar } from '@/components';
+import { BranchChangeModal } from '@/components/order/BranchChangeModal';
+import { CourierStrip } from '@/components/order/CourierStrip';
+import { LiveLocationToggle } from '@/components/order/LiveLocationToggle';
+import { OrderMap } from '@/components/order/OrderMap';
 import { useLoad } from '@/hooks/useLoad';
+import { useOrderRoom } from '@/hooks/useOrderRoom';
+import { useAuth } from '@/store/auth';
 import { colors, radius, spacing } from '@/theme/tokens';
-import type { OrderStatus } from '@/types/domain';
+import type { LatLng, OrderStatus } from '@/types/domain';
 import { allergenList } from '@/utils/allergens';
+import { confirm, notify } from '@/utils/confirm';
+import { formatMoney } from '@/utils/money';
 import { formatClock } from '@/utils/time';
 
-const STEPS: { status: OrderStatus; label: string }[] = [
-  { status: 'placed', label: 'Order placed' },
-  { status: 'accepted', label: 'Restaurant accepted' },
-  { status: 'preparing', label: 'Preparing your food' },
-  { status: 'ready', label: 'Ready for pick-up' },
-  { status: 'picked_up', label: 'Courier picked it up' },
-  { status: 'arriving', label: 'Arriving' },
-  { status: 'delivered', label: 'Delivered' },
-];
+const STATUS_TEXT: Record<OrderStatus, string> = {
+  placed: 'Waiting for the restaurant to accept',
+  accepted: 'Restaurant accepted your order',
+  preparing: 'Preparing your food',
+  ready: 'Food is ready, courier on the way to pick it up',
+  picked_up: 'Your courier is on the way',
+  arriving: 'Your courier is almost there',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
+const FLOW: OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'arriving', 'delivered'];
+
+/** Pushed by the server between re-fetches: newer than the last GET. */
+interface Live {
+  eta?: string;
+  lateMinutes?: number;
+  courier?: LatLng;
+}
 
 /**
- * Basic tracking screen: status, ETA, delivery PIN and summary.
- * Live updates, map, courier, chat, change address and cancel come with FR-1/FR-2.
+ * "Your order" (FR-1 / FR-2): late banner with the updated ETA, live map, courier strip,
+ * and MANAGE YOUR ORDER rows whose state comes from the server's rules (fix #3).
  */
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const savedAddresses = useAuth((s) => s.user?.savedAddresses ?? []);
   const [refreshing, setRefreshing] = useState(false);
-  const { data, error, reload: load } = useLoad(async () => {
-    const [order, pin] = await Promise.all([fetchOrder(id), loadPin(id)]);
-    return { order, pin };
-  }, [id]);
+  const [live, setLive] = useState<Live>({});
+  const [myLocation, setMyLocation] = useState<LatLng | null>(null);
+  const [addressSheet, setAddressSheet] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
+
+  const { data, error, reload } = useLoad(
+    async (signal) => {
+      const [order, pin] = await Promise.all([fetchOrder(id, signal), loadPin(id)]);
+      const receivedAt = Date.now();
+      setLive({}); // the fresh order already includes everything pushed so far
+      setNow(receivedAt);
+      // Server clock minus phone clock, so countdowns don't depend on the phone's time.
+      return { order, pin, receivedAt, clockOffset: new Date(order.serverTime).getTime() - receivedAt };
+    },
+    [id],
+  );
   const order = data?.order ?? null;
-  const pin = data?.pin ?? null;
+
+  // Live updates over Socket.IO, plus a slow poll in case the socket is down.
+  useOrderRoom(id, {
+    onUpdate: () => void reload(),
+    onEta: (eta, lateMinutes) => setLive((l) => ({ ...l, eta, lateMinutes })),
+    onCourier: (courier) => setLive((l) => ({ ...l, courier })),
+  });
+  useEffect(() => {
+    const poll = setInterval(() => void reload(), 30_000);
+    const clock = setInterval(() => setNow(Date.now()), 15_000);
+    return () => {
+      clearInterval(poll);
+      clearInterval(clock);
+    };
+  }, [reload]);
+
+  // Re-check the free-cancel rule the moment it unlocks.
+  const unlocksAt = order?.rules.freeCancel.unlocksAt;
+  const offset = data?.clockOffset ?? 0;
+  useEffect(() => {
+    if (!unlocksAt) return;
+    const wait = new Date(unlocksAt).getTime() - offset - Date.now() + 1000;
+    if (wait > 24 * 3600_000) return;
+    const t = setTimeout(() => void reload(), Math.max(0, wait));
+    return () => clearTimeout(t);
+  }, [unlocksAt, offset, reload]);
 
   const back = () => router.replace('/orders');
 
-  if (!order) {
+  if (!order || !data) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.pad}>
@@ -46,7 +104,7 @@ export default function OrderScreen() {
         </View>
         {error ? (
           <View style={styles.pad}>
-            <Banner tone="danger" title="Couldn't load your order" message={error} actionLabel="Retry" onAction={load} />
+            <Banner tone="danger" title="Couldn't load your order" message={error} actionLabel="Retry" onAction={reload} />
           </View>
         ) : (
           <ActivityIndicator color={colors.green} style={{ marginTop: spacing.xxl }} />
@@ -55,9 +113,66 @@ export default function OrderScreen() {
     );
   }
 
-  const restaurant = typeof order.restaurantId === 'object' ? order.restaurantId : null;
-  const cancelled = order.status === 'cancelled';
-  const currentStep = STEPS.findIndex((s) => s.status === order.status);
+  const active = order.status !== 'delivered' && order.status !== 'cancelled';
+  const eta = live.eta ?? order.eta;
+  const late = live.lateMinutes ?? order.lateMinutes;
+  const courierAt = order.courier ? (live.courier ?? order.courierLocation) : null;
+  const deviceNow = now || data.receivedAt;
+  /** Server time → phone time, so "in N min" is right even if the phone clock is off. */
+  const local = (iso: string) => new Date(new Date(iso).getTime() - offset);
+  const minsLeft = eta ? Math.max(0, Math.round((local(eta).getTime() - deviceNow) / 60_000)) : null;
+  const step = FLOW.indexOf(order.status);
+  const withCourier = order.status === 'picked_up' || order.status === 'arriving';
+
+  async function run(key: string, fn: () => Promise<unknown>) {
+    setBusy(key);
+    setActionError(null);
+    try {
+      await fn();
+      await reload();
+    } catch (err) {
+      setActionError(errorMessage(err));
+      await reload(); // the rule may have changed: show the current state
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const { freeCancel, changeAddress: addressRule, chatRestaurant, chatCourier } = order.rules;
+
+  // Fix #3: free cancel only when the rule holds; otherwise when it unlocks, or why not.
+  let cancelSubtitle = freeCancel.reason ?? '';
+  if (freeCancel.allowed) {
+    cancelSubtitle = `Free: full refund of ${formatMoney(order.pricing.total)} to ${order.paymentMethod.label}`;
+  } else if (freeCancel.unlocksAt) {
+    const unlock = local(freeCancel.unlocksAt);
+    const mins = Math.max(1, Math.ceil((unlock.getTime() - deviceNow) / 60_000));
+    cancelSubtitle = `Free cancel unlocks at ${formatClock(unlock)} (in ${mins} min), 10 min after your promised time`;
+  }
+
+  const addressOptions = savedAddresses
+    .map((a, i) => ({ a, key: String(i) }))
+    .filter(({ a }) => a.lat !== order.address.lat || a.lng !== order.address.lng);
+
+  async function onCancel() {
+    const ok = await confirm(
+      'Cancel this order?',
+      `You'll get a full refund of ${formatMoney(order!.pricing.total)} to ${order!.paymentMethod.label}.`,
+      'Cancel order',
+      true,
+    );
+    if (ok) await run('cancel', () => cancelOrder(id));
+  }
+
+  async function onPickAddress(key: string) {
+    const address = savedAddresses[Number(key)];
+    if (!address) return;
+    const ok = await confirm('Change delivery address?', `Deliver to ${address.label} instead?`, 'Change');
+    if (ok) await run('address', () => changeAddress(id, { ...address, landmark: address.landmark ?? '' }));
+  }
+
+  const openChat = (thread: 'restaurant' | 'courier') =>
+    router.push({ pathname: '/chat/[id]', params: { id, thread } });
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
@@ -72,61 +187,144 @@ export default function OrderScreen() {
             tintColor={colors.green}
             onRefresh={async () => {
               setRefreshing(true);
-              await load();
+              await reload();
               setRefreshing(false);
             }}
           />
         }>
-        {order.status === 'placed' && (
-          <Banner tone="success" title="Order placed" message={`${restaurant?.name ?? 'The restaurant'} has your order.`} />
+        {/* FR-1.5: delay banner with the updated ETA */}
+        {active && late > 0 && eta && (
+          <View style={styles.lateBanner} accessibilityRole="alert">
+            <Ionicons name="time" size={22} color={colors.onGreen} />
+            <View style={styles.flex}>
+              <Text style={styles.lateTitle}>Running {late} min late</Text>
+              <Text style={styles.lateText}>
+                New arrival time {formatClock(local(eta))}. Sorry for the wait.
+              </Text>
+            </View>
+          </View>
         )}
-        {cancelled && <Banner tone="danger" title="Order cancelled" />}
 
-        {/* ETA */}
-        {!cancelled && order.status !== 'delivered' && order.eta && (
-          <Card style={styles.eta}>
-            <AppText variant="small">Estimated arrival</AppText>
-            <Text style={styles.etaTime}>{formatClock(order.eta)}</Text>
-            <AppText variant="small">{restaurant?.name}</AppText>
+        {order.status === 'cancelled' && (
+          <Banner
+            tone="danger"
+            title="Order cancelled"
+            message={
+              order.refund
+                ? `${order.cancelReason ?? ''} ${formatMoney(order.refund.amount)} refunded to ${order.paymentMethod.label}.`.trim()
+                : order.cancelReason
+            }
+          />
+        )}
+        {order.status === 'delivered' && <Banner tone="success" title="Delivered. Enjoy your meal!" />}
+        {actionError && <Banner tone="danger" title={actionError} />}
+
+        {/* ETA + status */}
+        {active && (
+          <View style={styles.etaBlock}>
+            <AppText variant="small">{order.status === 'arriving' ? 'Arriving now' : 'Estimated arrival'}</AppText>
+            <View style={styles.etaRow}>
+              <Text style={styles.etaTime}>{eta ? formatClock(local(eta)) : '—'}</Text>
+              {minsLeft !== null && <Text style={styles.etaIn}>in {minsLeft} min</Text>}
+            </View>
+            <AppText variant="bodyStrong">{STATUS_TEXT[order.status]}</AppText>
+            <ProgressBar value={(step + 1) / FLOW.length} label="Order progress" />
+            <AppText variant="small">
+              {order.restaurant.name} · {order.branch.name}
+            </AppText>
+          </View>
+        )}
+
+        {/* Map (FR-2.3) */}
+        {active && (
+          <OrderMap
+            branch={order.branch}
+            home={order.address}
+            courier={courierAt}
+            leg={order.tracking?.leg}
+            customer={myLocation}
+          />
+        )}
+
+        {/* Courier (FR-2.3 / FR-6.4) */}
+        {active && order.courier && (
+          <CourierStrip
+            courier={order.courier}
+            chatDisabled={!chatCourier.allowed}
+            onCall={() =>
+              notify(
+                `Call ${order.courier!.firstName}`,
+                `Calls go through a privacy number: ${order.courier!.maskedPhone}. Neither of you sees the other's real number.`,
+              )
+            }
+            onChat={() => (chatCourier.allowed ? openChat('courier') : notify('Chat not open yet', chatCourier.reason))}
+          />
+        )}
+        {active && !order.courier && step < FLOW.indexOf('picked_up') && (
+          <Card style={styles.dispatch}>
+            <Ionicons name="bicycle-outline" size={22} color={colors.textSecondary} />
+            <AppText variant="small" style={styles.flex}>
+              {order.dispatchAt
+                ? `We'll send a courier around ${formatClock(local(order.dispatchAt))} so they arrive as your food is ready.`
+                : 'We will send a courier as your food gets ready.'}
+            </AppText>
           </Card>
         )}
 
         {/* Delivery PIN (FR-3.1) */}
-        {pin && !cancelled && order.status !== 'delivered' && (
+        {data.pin && active && (
           <Card style={styles.pinCard}>
             <View style={styles.flex}>
               <AppText variant="caption">DELIVERY PIN</AppText>
               <AppText variant="small">Give this to your courier at the door.</AppText>
             </View>
-            <Text style={styles.pin} accessibilityLabel={`Delivery PIN ${pin.split('').join(' ')}`}>
-              {pin}
+            <Text style={styles.pin} accessibilityLabel={`Delivery PIN ${data.pin.split('').join(' ')}`}>
+              {data.pin}
             </Text>
           </Card>
         )}
 
-        {/* Status steps */}
-        {!cancelled && (
-          <Card style={styles.steps}>
-            {STEPS.map((s, i) => {
-              const done = i < currentStep;
-              const current = i === currentStep;
-              return (
-                <View key={s.status} style={styles.step}>
-                  <Ionicons
-                    name={done ? 'checkmark-circle' : current ? 'radio-button-on' : 'ellipse-outline'}
-                    size={20}
-                    color={done || current ? colors.green : colors.textMuted}
-                  />
-                  <Text style={[styles.stepLabel, (done || current) && { color: colors.text }, current && styles.bold]}>
-                    {s.label}
-                  </Text>
-                </View>
-              );
-            })}
-          </Card>
+        {/* FR-2.4 */}
+        {withCourier && <LiveLocationToggle orderId={id} onLocation={setMyLocation} />}
+
+        {/* MANAGE YOUR ORDER */}
+        {active && (
+          <View style={styles.section}>
+            <AppText variant="caption" style={styles.caption}>
+              MANAGE YOUR ORDER
+            </AppText>
+            <Card padded={false}>
+              <ListRow
+                icon="chatbubbles-outline"
+                title="Chat with restaurant"
+                subtitle={chatRestaurant.allowed ? `Message ${order.restaurant.name}` : chatRestaurant.reason}
+                disabled={!chatRestaurant.allowed}
+                onPress={() => openChat('restaurant')}
+              />
+              <ListRow
+                icon="location-outline"
+                title="Change delivery address"
+                subtitle={addressRule.allowed ? `Now: ${order.address.label}` : addressRule.reason}
+                disabled={!addressRule.allowed || busy !== null}
+                right={busy === 'address' ? <ActivityIndicator color={colors.green} /> : undefined}
+                onPress={() =>
+                  addressOptions.length ? setAddressSheet(true) : notify('No other saved addresses', 'Add one in Profile.')
+                }
+              />
+              <ListRow
+                icon="close-circle-outline"
+                title="Cancel order"
+                subtitle={cancelSubtitle}
+                destructive
+                disabled={!freeCancel.allowed || busy !== null}
+                right={busy === 'cancel' ? <ActivityIndicator color={colors.danger} /> : undefined}
+                onPress={onCancel}
+              />
+            </Card>
+          </View>
         )}
 
-        {order.customerAllergies.length > 0 && (
+        {order.customerAllergies.length > 0 && active && (
           <Banner
             tone="warning"
             icon="warning-outline"
@@ -155,8 +353,7 @@ export default function OrderScreen() {
                 <Money value={it.lineTotal} style={styles.small} />
               </View>
             ))}
-            <View style={styles.rule} />
-            <View style={styles.row}>
+            <View style={styles.totalRow}>
               <AppText variant="bodyStrong" style={styles.flex}>
                 Total paid
               </AppText>
@@ -172,9 +369,37 @@ export default function OrderScreen() {
           {!!order.address.landmark && <AppText variant="small">“{order.address.landmark}”</AppText>}
         </Card>
       </ScrollView>
+
+      <OptionSheet
+        visible={addressSheet}
+        title="Deliver to"
+        options={addressOptions.map(({ a, key }) => ({
+          key,
+          icon: 'location-outline',
+          title: a.label,
+          subtitle: a.landmark || undefined,
+        }))}
+        onSelect={onPickAddress}
+        onClose={() => setAddressSheet(false)}
+        footnote="Only while your courier is more than 1 km away."
+      />
+
+      {order.branchChange && active && (
+        <BranchChangeModal
+          key={order.branchChange.expiresAt}
+          change={order.branchChange}
+          fromBranch={order.branch.name}
+          deadline={data.receivedAt + order.branchChange.secondsLeft * 1000}
+          busy={busy === 'accept' ? 'accept' : busy === 'decline' ? 'cancel' : null}
+          onAccept={() => run('accept', () => decideBranchChange(id, 'accept'))}
+          onCancel={() => run('decline', () => decideBranchChange(id, 'cancel'))}
+          onExpire={() => setTimeout(() => void reload(), 4000)}
+        />
+      )}
     </SafeAreaView>
   );
 }
+
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
@@ -184,8 +409,21 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: spacing.sm },
   caption: { letterSpacing: 0.5 },
-  eta: { alignItems: 'center', gap: spacing.xs },
+  lateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.card,
+    backgroundColor: colors.warning,
+  },
+  lateTitle: { color: colors.onGreen, fontSize: 16, fontWeight: '700' },
+  lateText: { color: colors.onGreen, fontSize: 14, marginTop: 2 },
+  etaBlock: { gap: spacing.sm },
+  etaRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   etaTime: { color: colors.text, fontSize: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  etaIn: { color: colors.textSecondary, fontSize: 16 },
+  dispatch: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   pinCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: `${colors.green}59` },
   pin: {
     color: colors.green,
@@ -199,15 +437,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.button,
     overflow: 'hidden',
   },
-  steps: { gap: spacing.md },
-  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  stepLabel: { color: colors.textMuted, fontSize: 15 },
-  bold: { fontWeight: '700' },
   summary: { gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  // Fix #6: spacing instead of a divider line before the total.
+  totalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.xs },
   qty: { color: colors.textSecondary, fontSize: 15, width: 28 },
   itemName: { color: colors.text, fontSize: 15, fontWeight: '500' },
   detail: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
   small: { fontSize: 15 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.elevated },
 });

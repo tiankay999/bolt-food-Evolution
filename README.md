@@ -64,9 +64,40 @@ The seed also creates `courier2@demo.com` to `courier4@demo.com`, plus 6 Accra r
 | POST | /menu-items/:id/price | Bearer token | Live price for a customized dish |
 | POST | /orders/quote | Customer | Itemized price breakdown for the cart (nothing saved) |
 | POST | /orders | Customer | Place the order; returns the 4-digit delivery PIN once |
-| GET | /orders, /orders/:id | Customer | The customer's own orders |
+| GET | /orders | Customer | The customer's own orders |
+| GET | /orders/:id | Customer | Full "Your order" view: courier, live position, lateness, branch change, and which actions are allowed and why |
+| POST | /orders/:id/cancel | Customer | Free cancel: only if not picked up and more than 10 min past the promised time (FR-1.3) |
+| PATCH | /orders/:id/address | Customer | `{ address }`: only while the courier is more than 1 km away (FR-1.4) |
+| POST | /orders/:id/branch-decision | Customer | `{ decision: "accept" \| "cancel" }` within the 3-minute window (FR-1.6) |
+| PUT | /orders/:id/live-location | Customer | `{ lat, lng }` or `{ share: false }`: live GPS for the final leg (FR-2.4) |
+| GET, POST | /orders/:id/chat/:thread | Order participants | `thread` = `restaurant` (until ready) or `courier` (pick-up to delivery). Agents can read only |
+| POST | /demo/orders/:id/make-late | Agent, or customer in demo mode | `{ minutes?, pastGrace? }`: delay the order; `pastGrace` unlocks free cancel |
+| POST | /demo/orders/:id/branch-change | Agent, or customer in demo mode | Move the order to another branch; the customer has 3 minutes to answer |
+| POST | /demo/orders/:id/assign-courier | Agent, or customer in demo mode | Dispatch a courier now |
+| POST | /demo/orders/:id/arrive | Agent, or customer in demo mode | Skip ahead: courier at the door |
 
 Errors always look like `{ "error": { "code": "...", "message": "..." } }`.
+
+### Real time and the simulator
+
+Socket.IO runs on the same port. Connect with `auth: { token }` (the JWT), then emit `order:join` with an order id. You only get rooms for orders you take part in. Events in the room `order:<id>`:
+
+- `order:update` (something changed; re-fetch the order)
+- `order:eta` (at least every 60 s)
+- `order:courier` (courier position)
+- `order:customer-location`
+- `chat:message`
+
+Send chat with `chat:send` `{ orderId, thread, text }` (with an ack callback).
+
+A built-in simulator plays the restaurant and the couriers:
+
+1. It accepts and prepares the order.
+2. It dispatches the nearest courier so they reach the branch when the food is ready (never more than 5 minutes after).
+3. It moves the courier in a straight line to the customer.
+4. It stops at the door, because delivery needs the PIN or a photo.
+
+`SIM_SPEED=10` in `.env` runs it ten times faster for a short demo. See `server/.env.example`.
 
 ## Run the mobile app
 
