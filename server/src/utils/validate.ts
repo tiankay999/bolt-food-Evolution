@@ -1,3 +1,4 @@
+import type { SavedAddress } from '../types/domain';
 import { badRequest } from './httpError';
 
 /** Small hand-written validators: enough for our routes, no extra library. */
@@ -43,4 +44,18 @@ export function requiredEmail(body: Record<string, unknown>, key = 'email') {
 
 export function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
+}
+
+/** An address with label, coordinates and optional landmark (FR-2.5). `path` names it in errors. */
+export function parseAddress(raw: unknown, path = 'address'): SavedAddress {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw badRequest(`${path} must be an object`);
+  const a = raw as Record<string, unknown>;
+  const label = typeof a.label === 'string' ? a.label.trim() : '';
+  if (!label || label.length > 60) throw badRequest(`${path}.label is required (max 60 chars)`);
+  if (!isFiniteNumber(a.lat) || a.lat < -90 || a.lat > 90) throw badRequest(`${path}.lat is invalid`);
+  if (!isFiniteNumber(a.lng) || a.lng < -180 || a.lng > 180) throw badRequest(`${path}.lng is invalid`);
+  if (a.landmark !== undefined && typeof a.landmark !== 'string') throw badRequest(`${path}.landmark must be text`);
+  const landmark = ((a.landmark as string | undefined) ?? '').trim();
+  if (landmark.length > 200) throw badRequest(`${path}.landmark is too long (max 200)`);
+  return { label, lat: a.lat, lng: a.lng, landmark };
 }

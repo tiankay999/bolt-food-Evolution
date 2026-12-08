@@ -1,19 +1,17 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
 
 import { createApp } from '../src/app';
 import { MenuItemModel } from '../src/models';
 import { seedDatabase } from '../src/seed/seed';
+import { connectTestDb, disconnectTestDb } from './helpers/db';
 
 const app = createApp();
-let mongo: MongoMemoryServer;
 let token: string;
 let kungPaoId: string;
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
-  await mongoose.connect(mongo.getUri('catalog-test'));
+  await connectTestDb('catalog-test');
   await seedDatabase();
 
   const login = await request(app).post('/auth/login').send({ email: 'customer@demo.com', password: 'demo1234' });
@@ -22,8 +20,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  await mongo.stop();
+  await disconnectTestDb();
 });
 
 const auth = () => ({ Authorization: `Bearer ${token}` });

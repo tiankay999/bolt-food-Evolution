@@ -17,7 +17,7 @@ export async function fetchMe() {
   return data.user;
 }
 
-export async function updateMe(patch: { allergies?: Allergen[]; savedAddresses?: SavedAddress[] }) {
+export async function updateMe(patch: { allergies?: Allergen[]; isStudent?: boolean; savedAddresses?: SavedAddress[] }) {
   const { data } = await api.patch<{ user: User }>('/me', patch);
   return data.user;
 }

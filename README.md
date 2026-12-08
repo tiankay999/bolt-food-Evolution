@@ -32,7 +32,9 @@ curl http://localhost:4000/health
 # {"status":"ok","uptime":3,"db":"connected"}
 ```
 
-Other scripts: `npm run typecheck`, `npm run build`, `npm start` (runs the build).
+Other scripts: `npm test` (Jest + Supertest, uses an in-memory MongoDB), `npm run test:coverage`, `npm run typecheck`, `npm run build`, `npm start` (runs the build).
+
+All fee and discount rules live in `server/src/config/pricing.ts`.
 
 ### Demo accounts
 
@@ -55,7 +57,14 @@ The seed also creates `courier2@demo.com` to `courier4@demo.com`, plus 6 Accra r
 | POST | /auth/register | none | Create a customer account → `{ token, user }` |
 | POST | /auth/login | none | Sign in → `{ token, user }` |
 | GET | /me | Bearer token | Current user |
-| PATCH | /me | Bearer token | Update `allergies` and/or `savedAddresses` |
+| PATCH | /me | Bearer token | Update `allergies`, `isStudent` and/or `savedAddresses` |
+| GET | /restaurants?lat&lng | Bearer token | Restaurants with nearest branch, delivery fee and time |
+| GET | /restaurants/:id | Bearer token | Restaurant, branches and menu with allergy warnings |
+| GET | /menu-items/:id | Bearer token | One dish with ingredients and allergy warnings |
+| POST | /menu-items/:id/price | Bearer token | Live price for a customized dish |
+| POST | /orders/quote | Customer | Itemized price breakdown for the cart (nothing saved) |
+| POST | /orders | Customer | Place the order; returns the 4-digit delivery PIN once |
+| GET | /orders, /orders/:id | Customer | The customer's own orders |
 
 Errors always look like `{ "error": { "code": "...", "message": "..." } }`.
 

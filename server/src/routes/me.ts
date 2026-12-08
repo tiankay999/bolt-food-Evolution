@@ -4,7 +4,7 @@ import { authUser, requireAuth } from '../middleware/auth';
 import { UserModel } from '../models';
 import { ALLERGENS, type Allergen, type SavedAddress } from '../types/domain';
 import { badRequest, unauthorized } from '../utils/httpError';
-import { asObject, isFiniteNumber, onlyKeys } from '../utils/validate';
+import { asObject, onlyKeys, parseAddress } from '../utils/validate';
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -52,16 +52,6 @@ function parseAddresses(value: unknown): SavedAddress[] {
   if (value.length > MAX_ADDRESSES) throw badRequest(`At most ${MAX_ADDRESSES} saved addresses`);
 
   return value.map((raw, i) => {
-    const a = asObject(raw);
-    const label = typeof a.label === 'string' ? a.label.trim() : '';
-    if (!label || label.length > 60) throw badRequest(`savedAddresses[${i}].label is required (max 60 chars)`);
-    if (!isFiniteNumber(a.lat) || a.lat < -90 || a.lat > 90) throw badRequest(`savedAddresses[${i}].lat is invalid`);
-    if (!isFiniteNumber(a.lng) || a.lng < -180 || a.lng > 180) throw badRequest(`savedAddresses[${i}].lng is invalid`);
-    if (a.landmark !== undefined && typeof a.landmark !== 'string') {
-      throw badRequest(`savedAddresses[${i}].landmark must be text`);
-    }
-    const landmark = ((a.landmark as string | undefined) ?? '').trim();
-    if (landmark.length > 200) throw badRequest(`savedAddresses[${i}].landmark is too long (max 200)`);
-    return { label, lat: a.lat, lng: a.lng, landmark };
+    return parseAddress(raw, `savedAddresses[${i}]`);
   });
 }
