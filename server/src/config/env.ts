@@ -6,6 +6,11 @@ export const env = {
   mongoUri: process.env.MONGO_URI ?? '',
   jwtSecret: process.env.JWT_SECRET ?? '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
+  /**
+   * Demo controls (make late, branch change, arrive). Agents can always use them; customers
+   * only on their own orders while demo mode is on. Off in production unless DEMO_MODE=true.
+   */
+  demoMode: process.env.DEMO_MODE ? process.env.DEMO_MODE === 'true' : process.env.NODE_ENV !== 'production',
 };
 
 /** Fails fast with a clear message when a required variable is missing. */

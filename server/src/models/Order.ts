@@ -11,7 +11,7 @@ import {
   REFUND_METHODS,
   REFUND_STATUSES,
 } from '../types/domain';
-import { addressSchema, jsonOptions, pesewas } from './shared';
+import { addressSchema, jsonOptions, latLngSchema, pesewas } from './shared';
 
 /** One ingredient change on a line item (FR-5.2). Prices are snapshots taken at order time. */
 const customizationSchema = new Schema(
@@ -68,6 +68,20 @@ const pricingSchema = new Schema(
     discounts: { type: [discountSchema], default: [] },
     discountTotal: pesewas(),
     total: pesewas(),
+  },
+  { _id: false },
+);
+
+export const TRACKING_LEGS = ['to_branch', 'waiting', 'to_customer', 'at_door'] as const;
+
+/** Where the courier is heading right now. Position = straight-line interpolation from→to over startAt→endAt. */
+const trackingSchema = new Schema(
+  {
+    leg: { type: String, enum: TRACKING_LEGS, required: true },
+    from: { type: latLngSchema, required: true },
+    to: { type: latLngSchema, required: true },
+    startAt: { type: Date, required: true },
+    endAt: { type: Date, required: true },
   },
   { _id: false },
 );
@@ -140,13 +154,26 @@ const orderSchema = new Schema(
     events: { type: [orderEventSchema], default: [] },
 
     address: { type: addressSchema, required: true },
+    /** The address at order time. FR-1.4 measures the courier's distance from this one. */
+    originalAddress: { type: addressSchema },
     /** FR-2.4: customer chose to share live GPS for the final leg. */
     shareLiveLocation: { type: Boolean, default: false },
 
     /** Current estimated delivery time, refreshed at least every 60 s while active (FR-1.5). */
     eta: { type: Date },
+    /** The delivery time promised when the order was placed. Lateness and free cancel (FR-1.3) use this. */
+    promisedEta: { type: Date },
     /** Predicted time the food is ready (FR-2.1 / 2.2). */
     predictedReadyAt: { type: Date },
+    /** FR-2.2: when to assign a courier so they reach the branch ≤ 5 min after the food is ready. */
+    dispatchAt: { type: Date },
+    acceptedAt: { type: Date },
+    readyAt: { type: Date },
+    courierAssignedAt: { type: Date },
+    pickedUpAt: { type: Date },
+    tracking: { type: trackingSchema },
+    /** FR-2.4: the customer's live position for the final leg, when they share it. */
+    customerLocation: { type: latLngSchema },
     branchChange: { type: branchChangeSchema },
 
     /** bcrypt hash of the 4-digit delivery PIN (FR-3.1). Never sent to clients. */
@@ -162,6 +189,8 @@ const orderSchema = new Schema(
   },
   {
     timestamps: true,
+    // The simulator and the API both save orders: a stale save fails instead of overwriting.
+    optimisticConcurrency: true,
     toJSON: jsonOptions(['pinHash']),
     toObject: jsonOptions(['pinHash']),
   },

@@ -20,6 +20,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(400).json({ error: { code: 'validation_failed', message: 'Invalid data', details } });
   }
 
+  if (err instanceof mongoose.Error.VersionError) {
+    return res.status(409).json({ error: { code: 'conflict', message: 'This order just changed. Please try again.' } });
+  }
+
   if (err instanceof mongoose.Error.CastError) {
     return res.status(400).json({ error: { code: 'bad_id', message: `Invalid ${err.path}` } });
   }

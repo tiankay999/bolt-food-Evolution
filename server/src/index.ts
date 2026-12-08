@@ -1,13 +1,18 @@
+import http from 'http';
+
 import { createApp } from './app';
 import { connectDb } from './config/db';
 import { assertEnv, env } from './config/env';
+import { startSimulator } from './services/simulator';
+import { createSocketServer } from './sockets';
 
 async function main() {
   assertEnv('jwtSecret');
 
-  const app = createApp();
-  app.listen(env.port, '0.0.0.0', () => {
-    console.log(`API listening on http://localhost:${env.port}`);
+  const server = http.createServer(createApp());
+  createSocketServer(server);
+  server.listen(env.port, '0.0.0.0', () => {
+    console.log(`API + Socket.IO listening on http://localhost:${env.port}`);
   });
 
   if (!env.mongoUri) {
@@ -18,6 +23,7 @@ async function main() {
   try {
     await connectDb(env.mongoUri);
     console.log('Connected to MongoDB');
+    startSimulator();
   } catch (err) {
     console.error('MongoDB connection failed:', (err as Error).message);
   }
