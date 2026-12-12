@@ -8,7 +8,7 @@ export { Screen } from './Screen';
 export { TextField } from './TextField';
 export { BottomBar } from './BottomBar';
 export { Chip } from './Chip';
-export { FoodPhoto } from './FoodPhoto';
+export { FoodPhoto, photoUrl } from './FoodPhoto';
 export { ProgressBar } from './ProgressBar';
 export { QuantityStepper } from './QuantityStepper';
 export { Rating } from './Rating';

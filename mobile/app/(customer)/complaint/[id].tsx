@@ -106,7 +106,7 @@ export default function ComplaintScreen() {
               <Banner
                 tone="success"
                 title={`${formatMoney(c.resolution.refundAmount)} refunded`}
-                message={c.resolution.refundMethod === 'credit' ? 'Added to your Bolt credit.' : `To ${c.order.paymentLabel}.`}
+                message={c.resolution.refundMethod === 'credit' ? 'Added to your Evolt credit.' : `To ${c.order.paymentLabel}.`}
               />
             )}
             {c.escalated && c.status !== 'resolved' && (

@@ -11,6 +11,7 @@ import {
 } from '../models';
 import { hashPassword } from '../services/auth.service';
 import { couriers, DEMO_PASSWORD, restaurants, users } from './data';
+import { MENU_PHOTOS, RESTAURANT_PHOTOS } from './photos';
 
 const RATING_OFFSETS = [0.2, -0.1, 0.1, 0, -0.2, 0.1, -0.3];
 
@@ -50,6 +51,7 @@ export async function seedDatabase(): Promise<SeedSummary> {
       rating: r.rating,
       branches: r.branches,
       prepHistoryMinutes: r.prepHistoryMinutes,
+      photo: RESTAURANT_PHOTOS[r.key] ?? '',
     });
     restaurantIds.set(r.key, doc._id);
     branches += r.branches.length;
@@ -57,6 +59,7 @@ export async function seedDatabase(): Promise<SeedSummary> {
     await MenuItemModel.insertMany(
       r.menu.map((item, i) => ({
         ...item,
+        photo: MENU_PHOTOS[item.name] ?? '',
         restaurantId: doc._id,
         // Plausible per-item ratings around the restaurant's rating.
         rating: Math.min(5, Math.max(3.5, Math.round((r.rating + RATING_OFFSETS[i % RATING_OFFSETS.length]) * 10) / 10)),

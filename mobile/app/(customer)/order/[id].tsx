@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
 import { cancelOrder, changeAddress, decideBranchChange, fetchOrder, loadPin } from '@/api/orders';
-import { AppText, Banner, CallSheet, Card, Header, ListRow, Money, OptionSheet, ProgressBar } from '@/components';
+import { AppText, Banner, CallSheet, Card, FoodPhoto, Header, ListRow, Money, OptionSheet, ProgressBar, type IconName } from '@/components';
 import { BranchChangeModal } from '@/components/order/BranchChangeModal';
 import { CourierStrip } from '@/components/order/CourierStrip';
 import { LiveLocationToggle } from '@/components/order/LiveLocationToggle';
@@ -144,7 +144,7 @@ export default function OrderScreen() {
   // Fix #3: free cancel only when the rule holds; otherwise when it unlocks, or why not.
   let cancelSubtitle = freeCancel.reason ?? '';
   if (freeCancel.allowed) {
-    cancelSubtitle = `Free: full refund of ${formatMoney(order.pricing.total)} to ${order.paymentMethod.label}`;
+    cancelSubtitle = `Free — order is past ETA. Full refund of ${formatMoney(order.pricing.total)}`;
   } else if (freeCancel.unlocksAt) {
     const unlock = local(freeCancel.unlocksAt);
     const mins = Math.max(1, Math.ceil((unlock.getTime() - deviceNow) / 60_000));
@@ -203,12 +203,19 @@ export default function OrderScreen() {
         {/* FR-1.5: delay banner with the updated ETA */}
         {active && late > 0 && eta && (
           <View style={styles.lateBanner} accessibilityRole="alert">
-            <Ionicons name="time" size={22} color={colors.onGreen} />
+            <View style={styles.lateIcon}>
+              <Ionicons name="alert" size={20} color={colors.bg} />
+            </View>
             <View style={styles.flex}>
               <Text style={styles.lateTitle}>Running {late} min late</Text>
               <Text style={styles.lateText}>
-                New arrival time {formatClock(local(eta))}. Sorry for the wait.
+                {freeCancel.allowed
+                  ? 'You can cancel this order free of charge'
+                  : freeCancel.unlocksAt
+                    ? `Free cancel unlocks at ${formatClock(local(freeCancel.unlocksAt))}`
+                    : 'Sorry for the wait.'}
               </Text>
+              <Text style={styles.lateEta}>Updated ETA: {formatClock(local(eta))}</Text>
             </View>
           </View>
         )}
@@ -344,34 +351,32 @@ export default function OrderScreen() {
             <AppText variant="caption" style={styles.caption}>
               MANAGE YOUR ORDER
             </AppText>
-            <Card padded={false}>
-              <ListRow
-                icon="chatbubbles-outline"
-                title="Chat with restaurant"
-                subtitle={chatRestaurant.allowed ? `Message ${order.restaurant.name}` : chatRestaurant.reason}
-                disabled={!chatRestaurant.allowed}
-                onPress={() => openChat('restaurant')}
-              />
-              <ListRow
-                icon="location-outline"
-                title="Change delivery address"
-                subtitle={addressRule.allowed ? `Now: ${order.address.label}` : addressRule.reason}
-                disabled={!addressRule.allowed || busy !== null}
-                right={busy === 'address' ? <ActivityIndicator color={colors.green} /> : undefined}
-                onPress={() =>
-                  addressOptions.length ? setAddressSheet(true) : notify('No other saved addresses', 'Add one in Profile.')
-                }
-              />
-              <ListRow
-                icon="close-circle-outline"
-                title="Cancel order"
-                subtitle={cancelSubtitle}
-                destructive
-                disabled={!freeCancel.allowed || busy !== null}
-                right={busy === 'cancel' ? <ActivityIndicator color={colors.danger} /> : undefined}
-                onPress={onCancel}
-              />
-            </Card>
+            <ManageRow
+              icon="chatbubble-outline"
+              title="Chat with restaurant"
+              subtitle={chatRestaurant.allowed ? 'Ask about your order status' : chatRestaurant.reason}
+              disabled={!chatRestaurant.allowed}
+              onPress={() => openChat('restaurant')}
+            />
+            <ManageRow
+              icon="location-outline"
+              title="Change delivery address"
+              subtitle={addressRule.allowed ? 'Courier hasn’t arrived yet' : addressRule.reason}
+              disabled={!addressRule.allowed || busy !== null}
+              busy={busy === 'address'}
+              onPress={() =>
+                addressOptions.length ? setAddressSheet(true) : notify('No other saved addresses', 'Add one in Account.')
+              }
+            />
+            <ManageRow
+              icon="close"
+              title="Cancel order"
+              subtitle={cancelSubtitle}
+              destructive
+              disabled={!freeCancel.allowed || busy !== null}
+              busy={busy === 'cancel'}
+              onPress={onCancel}
+            />
           </View>
         )}
 
@@ -389,6 +394,13 @@ export default function OrderScreen() {
             ORDER SUMMARY
           </AppText>
           <Card style={styles.summary}>
+            <View style={styles.restaurantRow}>
+              <FoodPhoto uri={order.restaurant.photo} cuisine={order.restaurant.cuisine} style={styles.restaurantPhoto} emojiSize={22} />
+              <View style={styles.flex}>
+                <Text style={styles.itemName}>{order.restaurant.name}</Text>
+                <AppText variant="small">{order.branch.name}</AppText>
+              </View>
+            </View>
             {order.items.map((it) => (
               <View key={it.id} style={styles.row}>
                 <Text style={styles.qty}>{it.quantity}×</Text>
@@ -460,6 +472,44 @@ export default function OrderScreen() {
   );
 }
 
+/** One rounded card per action, with a tinted icon square (Figma "MANAGE YOUR ORDER"). */
+function ManageRow({
+  icon,
+  title,
+  subtitle,
+  onPress,
+  disabled,
+  destructive,
+  busy,
+}: {
+  icon: IconName;
+  title: string;
+  subtitle?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+  busy?: boolean;
+}) {
+  const tint = destructive ? colors.danger : colors.green;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
+      style={({ pressed }) => [styles.manage, disabled && styles.manageDisabled, pressed && styles.pressed]}>
+      <View style={[styles.manageIcon, { backgroundColor: `${tint}26` }]}>
+        <Ionicons name={icon} size={20} color={tint} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={[styles.manageTitle, destructive && { color: colors.danger }]}>{title}</Text>
+        {!!subtitle && <Text style={styles.manageSub}>{subtitle}</Text>}
+      </View>
+      {busy ? <ActivityIndicator color={tint} /> : <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
@@ -471,14 +521,40 @@ const styles = StyleSheet.create({
   caption: { letterSpacing: 0.5 },
   lateBanner: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    backgroundColor: '#2A1B0F',
+    borderWidth: 1,
+    borderColor: `${colors.warning}66`,
+  },
+  lateIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.warning,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lateTitle: { color: colors.warning, fontSize: 16, fontWeight: '700' },
+  lateText: { color: colors.text, fontSize: 14, marginTop: 2 },
+  lateEta: { color: colors.green, fontSize: 14, fontWeight: '600', marginTop: spacing.xs },
+  pressed: { opacity: 0.75 },
+  manage: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
     borderRadius: radius.card,
-    backgroundColor: colors.warning,
+    backgroundColor: colors.card,
   },
-  lateTitle: { color: colors.onGreen, fontSize: 16, fontWeight: '700' },
-  lateText: { color: colors.onGreen, fontSize: 14, marginTop: 2 },
+  manageDisabled: { opacity: 0.55 },
+  manageIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  manageTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  manageSub: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
+  restaurantRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  restaurantPhoto: { width: 44, height: 44, borderRadius: 10 },
   etaBlock: { gap: spacing.sm },
   etaRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   etaTime: { color: colors.text, fontSize: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },

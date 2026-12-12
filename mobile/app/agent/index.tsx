@@ -103,7 +103,7 @@ export default function AgentHome() {
                 c.escalationLabel && <Text style={styles.tag}>{c.escalationLabel}</Text>
               )}
               {c.photoCount > 0 && <Text style={styles.tag}>📷 {c.photoCount}</Text>}
-              <Text style={styles.tag}>{c.refundMethod === 'credit' ? 'Wants Bolt credit' : 'Original payment'}</Text>
+              <Text style={styles.tag}>{c.refundMethod === 'credit' ? 'Wants Evolt credit' : 'Original payment'}</Text>
               {c.refunded && <Text style={[styles.tag, { color: colors.green }]}>Refunded</Text>}
             </View>
           </Card>

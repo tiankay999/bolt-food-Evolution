@@ -5,7 +5,7 @@ import { colors, radius, spacing } from '@/theme/tokens';
 import type { ComplaintMessage } from '@/types/api';
 import { formatClock } from '@/utils/time';
 
-const WHO: Record<string, string> = { bot: 'Bolt Assistant', agent: 'Support agent', customer: 'Customer', system: '' };
+const WHO: Record<string, string> = { bot: 'Evolt Assistant', agent: 'Support agent', customer: 'Customer', system: '' };
 
 /** The complaint conversation: customer, the rule-based bot, a support agent, and system notes (refunds). */
 export function Thread({ messages, viewer }: { messages: ComplaintMessage[]; viewer: 'customer' | 'agent' }) {

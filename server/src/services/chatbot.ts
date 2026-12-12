@@ -33,7 +33,7 @@ const FOLLOW_UP: Record<ComplaintType, string> = {
 };
 
 const refundLine = (c: BotContext) =>
-  `If we confirm the problem, the refund goes to ${c.refundMethod === 'credit' ? 'your Bolt credit' : c.paymentLabel}. You can change that on this screen.`;
+  `If we confirm the problem, the refund goes to ${c.refundMethod === 'credit' ? 'your Evolt credit' : c.paymentLabel}. You can change that on this screen.`;
 
 const INTENTS: { test: RegExp; reply: (c: BotContext) => string }[] = [
   { test: /\b(refund|money back|reimburse|compensat)/i, reply: refundLine },

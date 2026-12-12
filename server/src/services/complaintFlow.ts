@@ -173,7 +173,7 @@ export async function issueRefund(complaint: ComplaintDoc, agentId: string, rawA
     complaint,
     'system',
     method === 'credit'
-      ? `Refund of ${money(amount)} added to your Bolt credit. You can use it on your next order.`
+      ? `Refund of ${money(amount)} added to your Evolt credit. You can use it on your next order.`
       : `Refund of ${money(amount)} sent to ${order.paymentMethod.label}. Mobile money and card refunds can take up to 24 hours to show.`,
   );
   publish(complaint, 'refunded');

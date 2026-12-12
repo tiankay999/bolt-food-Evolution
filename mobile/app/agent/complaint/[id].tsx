@@ -148,7 +148,7 @@ export default function AgentComplaintScreen() {
                 </AppText>
                 <AppText variant="small">
                   Refund goes to:{' '}
-                  <Text style={styles.strong}>{c.refundMethod === 'credit' ? 'Bolt credit (customer’s choice)' : `${c.order.paymentLabel} (default)`}</Text>
+                  <Text style={styles.strong}>{c.refundMethod === 'credit' ? 'Evolt credit (customer’s choice)' : `${c.order.paymentLabel} (default)`}</Text>
                 </AppText>
               </Card>
             </View>
@@ -157,7 +157,7 @@ export default function AgentComplaintScreen() {
               <Banner
                 tone="success"
                 title={`${formatMoney(c.resolution.refundAmount)} refunded`}
-                message={c.resolution.refundMethod === 'credit' ? 'As Bolt credit' : `To ${c.order.paymentLabel}`}
+                message={c.resolution.refundMethod === 'credit' ? 'As Evolt credit' : `To ${c.order.paymentLabel}`}
               />
             )}
 
@@ -229,7 +229,7 @@ function RefundSheet({ complaint: c, onClose, onDone }: { complaint: ComplaintDe
   const [error, setError] = useState<string | null>(null);
   const amount = Math.round(Number(cedis.replace(',', '.')) * 100);
   const valid = Number.isFinite(amount) && amount >= 1 && amount <= max;
-  const destination = c.refundMethod === 'credit' ? 'Bolt credit' : c.order.paymentLabel;
+  const destination = c.refundMethod === 'credit' ? 'Evolt credit' : c.order.paymentLabel;
 
   async function submit() {
     if (!(await confirm('Issue refund?', `${formatMoney(amount)} to ${destination}. This can't be undone.`, 'Refund'))) return;

@@ -23,6 +23,45 @@ async function loadItem(id: string) {
   return item;
 }
 
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * GET /menu-items?q=&cuisine=&limit=: dishes across all restaurants, for Home and Search.
+ * `q` matches the dish name, description or category; `cuisine` matches the restaurant's cuisine.
+ * With neither, returns the best-rated dishes.
+ */
+menuItemsRouter.get('/', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+  const cuisine = typeof req.query.cuisine === 'string' ? req.query.cuisine.trim().slice(0, 40) : '';
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+
+  const filter: Record<string, unknown> = { available: true };
+  if (q) {
+    const re = new RegExp(escapeRegex(q), 'i');
+    filter.$or = [{ name: re }, { description: re }, { category: re }];
+  }
+  if (cuisine) {
+    const ids = await RestaurantModel.find({ cuisine: new RegExp(`^${escapeRegex(cuisine)}$`, 'i') }).distinct('_id');
+    filter.restaurantId = { $in: ids };
+  }
+
+  const [items, user] = await Promise.all([
+    MenuItemModel.find(filter).sort({ rating: -1, ratingCount: -1, name: 1 }).limit(limit),
+    UserModel.findById(authUser(req).id),
+  ]);
+  const restaurants = await RestaurantModel.find({ _id: { $in: items.map((i) => i.restaurantId) } });
+  const byId = new Map(restaurants.map((r) => [String(r._id), r]));
+  const allergies = user?.allergies ?? [];
+
+  res.json({
+    items: items.flatMap((m) => {
+      const r = byId.get(String(m.restaurantId));
+      if (!r) return [];
+      return [{ ...menuItemView(m, allergies), restaurant: { id: r.id as string, name: r.name, cuisine: r.cuisine, photo: r.photo } }];
+    }),
+  });
+});
+
 /** GET /menu-items/:id: item detail with allergy warnings and its restaurant. */
 menuItemsRouter.get('/:id', async (req, res) => {
   const [item, user] = await Promise.all([loadItem(req.params.id), UserModel.findById(authUser(req).id)]);

@@ -69,7 +69,7 @@ describe('chatbot (FR-4.4)', () => {
   });
 
   it('recognises intents', () => {
-    expect(botReply('I want a refund', { ...ctx, exchange: 2, refundMethod: 'credit' })).toMatch(/Bolt credit/);
+    expect(botReply('I want a refund', { ...ctx, exchange: 2, refundMethod: 'credit' })).toMatch(/Evolt credit/);
     expect(botReply('Thanks', { ...ctx, exchange: 2 })).toMatch(/welcome/);
     expect(botReply('can I send a photo', { ...ctx, exchange: 2, hasPhotos: true })).toMatch(/photos are attached/);
   });

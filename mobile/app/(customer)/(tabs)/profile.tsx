@@ -79,7 +79,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen title="Profile">
+    <Screen title="Account">
       <Card style={styles.userCard}>
         <View style={styles.avatar}>
           <AppText variant="heading" style={{ color: colors.onGreen }}>
@@ -152,7 +152,7 @@ export default function ProfileScreen() {
           subtitle={user.savedAddresses.map((a) => a.label).join(' · ') || 'None saved'}
         />
         <ListRow icon="star-outline" title="Completed orders" right={String(user.completedOrders)} />
-        <ListRow icon="wallet-outline" title="Bolt credit" right={formatMoney(user.boltCredit ?? 0)} />
+        <ListRow icon="wallet-outline" title="Evolt credit" right={formatMoney(user.boltCredit ?? 0)} />
         <ListRow icon="chatbox-ellipses-outline" title="My reports" subtitle="Issues you reported and their status" onPress={() => router.push('/complaints')} />
       </Card>
 

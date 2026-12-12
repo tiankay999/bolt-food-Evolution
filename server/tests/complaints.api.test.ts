@@ -182,7 +182,7 @@ describe('agent: refund and resolve (FR-4.6)', () => {
     await request(app).patch(`/complaints/${c.id}/refund-method`).set(as(customer)).send({ method: 'credit' }).expect(400);
   });
 
-  it('refunds as Bolt credit when the customer chose it', async () => {
+  it('refunds as Evolt credit when the customer chose it', async () => {
     const c = await escalatedComplaint();
     const before = (await UserModel.findOne({ email: 'customer@demo.com' }))!.boltCredit;
     await request(app).patch(`/complaints/${c.id}/refund-method`).set(as(customer)).send({ method: 'bitcoin' }).expect(400);

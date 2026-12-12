@@ -1,9 +1,16 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { API_URL } from '@/api/config';
 import { colors } from '@/theme/tokens';
 
-/** Emoji + tint per cuisine, used until real photos are added. */
+/** Seeded photos are served by the API as relative paths (/static/food/…). */
+export function photoUrl(uri?: string): string | undefined {
+  if (!uri) return undefined;
+  return uri.startsWith('/') ? `${API_URL}${uri}` : uri;
+}
+
+/** Emoji + tint per cuisine, used when an item has no photo. */
 const PLACEHOLDERS: { match: RegExp; emoji: string; tint: string }[] = [
   { match: /chinese/i, emoji: '🥡', tint: '#3A1F1F' },
   { match: /chicken/i, emoji: '🍗', tint: '#3A2A14' },
@@ -23,8 +30,18 @@ interface FoodPhotoProps {
 
 /** A photo if the server has one, otherwise a tinted placeholder with a cuisine emoji. */
 export function FoodPhoto({ uri, cuisine = '', style, emojiSize = 40 }: FoodPhotoProps) {
-  if (uri) {
-    return <Image source={{ uri }} style={[styles.base, style as object]} contentFit="cover" accessibilityIgnoresInvertColors />;
+  const src = photoUrl(uri);
+  if (src) {
+    return (
+      <Image
+        source={{ uri: src }}
+        style={[styles.base, style as object]}
+        contentFit="cover"
+        transition={150}
+        cachePolicy="memory-disk"
+        accessibilityIgnoresInvertColors
+      />
+    );
   }
   const p = PLACEHOLDERS.find((x) => x.match.test(cuisine)) ?? { emoji: '🍽️', tint: colors.elevated };
   return (

@@ -20,7 +20,7 @@ export function RefundMethodPicker({
 }) {
   const options: { key: RefundMethod; title: string; subtitle: string; icon: 'card-outline' | 'wallet-outline' }[] = [
     { key: 'original', title: 'Original payment method', subtitle: `${paymentLabel} · default`, icon: 'card-outline' },
-    { key: 'credit', title: 'Bolt credit', subtitle: 'Instant, for your next order', icon: 'wallet-outline' },
+    { key: 'credit', title: 'Evolt credit', subtitle: 'Instant, for your next order', icon: 'wallet-outline' },
   ];
   return (
     <View style={styles.list} accessibilityRole="radiogroup">

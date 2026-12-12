@@ -1,5 +1,5 @@
 import type { LatLng } from '@/types/domain';
-import type { ItemPrice, MenuItem, RestaurantDetail, RestaurantSummary } from '@/types/api';
+import type { DishResult, ItemPrice, MenuItem, RestaurantDetail, RestaurantSummary } from '@/types/api';
 import { api } from './client';
 
 export async function fetchRestaurants(at?: LatLng) {
@@ -29,4 +29,10 @@ export async function priceMenuItem(
 ) {
   const { data } = await api.post<ItemPrice>(`/menu-items/${id}/price`, { customizations }, { signal });
   return data;
+}
+
+/** Dishes across all restaurants. No query = best-rated dishes. */
+export async function fetchDishes(params: { q?: string; cuisine?: string; limit?: number } = {}, signal?: AbortSignal) {
+  const { data } = await api.get<{ items: DishResult[] }>('/menu-items', { params, signal });
+  return data.items;
 }
