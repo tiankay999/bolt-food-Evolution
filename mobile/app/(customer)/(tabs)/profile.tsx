@@ -79,7 +79,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen title="Profile">
+    <Screen title="Account">
       <Card style={styles.userCard}>
         <View style={styles.avatar}>
           <AppText variant="heading" style={{ color: colors.onGreen }}>

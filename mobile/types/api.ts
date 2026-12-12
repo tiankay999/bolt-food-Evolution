@@ -82,6 +82,11 @@ export interface MenuItem {
   allergyWarnings: Allergen[];
 }
 
+/** GET /menu-items: a dish plus the restaurant that sells it. */
+export interface DishResult extends MenuItem {
+  restaurant: { id: string; name: string; cuisine: string; photo: string };
+}
+
 export interface RestaurantDetail extends RestaurantSummary {
   branches: { id: string; name: string; lat: number; lng: number; opensAt: string; closesAt: string }[];
 }
