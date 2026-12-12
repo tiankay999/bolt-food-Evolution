@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import path from 'node:path';
 
 import { errorHandler, notFoundHandler } from './middleware/errors';
 import { agentRouter } from './routes/agent';
@@ -21,6 +22,9 @@ export function createApp() {
 
   app.use(cors());
   app.use(express.json({ limit: '100kb' }));
+
+  // Seeded food photos (public, long-cached). Uploads are never served from here.
+  app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d', index: false }));
 
   app.use('/health', healthRouter);
   app.use('/auth', authRouter);

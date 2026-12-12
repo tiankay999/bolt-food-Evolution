@@ -119,3 +119,39 @@ describe('PATCH /me isStudent', () => {
     expect(on.body.user.isStudent).toBe(true);
   });
 });
+
+describe('GET /menu-items (dish search)', () => {
+  it('requires a token', async () => {
+    await request(app).get('/menu-items').expect(401);
+  });
+
+  it('finds dishes by name across restaurants, with restaurant and photo', async () => {
+    const res = await request(app).get('/menu-items').query({ q: 'shawarma' }).set(auth()).expect(200);
+    const names = res.body.items.map((i: { name: string }) => i.name);
+    expect(names).toEqual(expect.arrayContaining(['Chicken Shawarma', 'Beef Shawarma']));
+    for (const item of res.body.items) {
+      expect(item.restaurant).toEqual(expect.objectContaining({ id: expect.any(String), name: 'Accra Grill House' }));
+      expect(item.photo).toMatch(/^\/static\/food\/.+\.jpg$/);
+    }
+  });
+
+  it('filters by restaurant cuisine and flags the customer allergies', async () => {
+    const res = await request(app).get('/menu-items').query({ cuisine: 'chinese', limit: 50 }).set(auth()).expect(200);
+    expect(res.body.items.length).toBe(7);
+    expect(res.body.items.every((i: { restaurant: { cuisine: string } }) => i.restaurant.cuisine === 'Chinese')).toBe(true);
+    const kungPao = res.body.items.find((i: { name: string }) => i.name === 'Kung Pao Chicken');
+    expect(kungPao.allergyWarnings).toContain('peanuts');
+  });
+
+  it('treats the query as plain text, not a pattern', async () => {
+    const res = await request(app).get('/menu-items').query({ q: '.*' }).set(auth()).expect(200);
+    expect(res.body.items).toEqual([]);
+  });
+
+  it('returns top-rated dishes when there is no query, capped by limit', async () => {
+    const res = await request(app).get('/menu-items').query({ limit: 5 }).set(auth()).expect(200);
+    expect(res.body.items).toHaveLength(5);
+    const ratings = res.body.items.map((i: { rating: number }) => i.rating);
+    expect([...ratings].sort((a, b) => b - a)).toEqual(ratings);
+  });
+});
