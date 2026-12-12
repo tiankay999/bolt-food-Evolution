@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -42,7 +42,11 @@ export default function LoginScreen() {
 
   return (
     <Screen>
+      {router.canGoBack() && (
+        <Button title="Back" variant="outline" icon="chevron-back" compact onPress={() => router.back()} style={styles.back} />
+      )}
       <View style={styles.header}>
+        <AppText style={styles.brand}>Evolt</AppText>
         <AppText variant="title">Welcome back</AppText>
         <AppText variant="small">Sign in to order, deliver or manage orders.</AppText>
       </View>
@@ -106,14 +110,16 @@ export default function LoginScreen() {
       </View>
 
       <AppText variant="caption" style={styles.meta}>
-        Student project for DCIT 321. Not affiliated with Bolt.{'\n'}API: {API_URL}
+        Evolt is a student project for DCIT 321. Not affiliated with Bolt.{'\n'}API: {API_URL}
       </AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: spacing.xs, marginTop: spacing.xl },
+  back: { alignSelf: 'flex-start' },
+  header: { gap: spacing.xs, marginTop: spacing.md },
+  brand: { color: colors.brand, fontSize: 28, fontWeight: '800', letterSpacing: -1, marginBottom: spacing.sm },
   form: { gap: spacing.md },
   section: { gap: spacing.sm },
   sectionLabel: { letterSpacing: 0.5 },

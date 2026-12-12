@@ -13,6 +13,8 @@ export const colors = {
   textMuted: '#6B6B6B',
 
   green: '#34D186',
+  /** Evolt brand green: onboarding background and logo. */
+  brand: '#2BAE66',
   greenDark: '#2BA370',
   danger: '#F56565',
   warning: '#F2994A',

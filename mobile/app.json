@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Food Evolution",
+    "name": "Evolt",
     "slug": "food-evolution",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -33,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000000",
+          "backgroundColor": "#2BAE66",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -42,7 +42,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Bolt Food shares your location with your courier only while you have it turned on for the final part of a delivery."
+          "locationWhenInUsePermission": "Evolt shares your location with your courier only while you have it turned on for the final part of a delivery."
         }
       ],
       [
