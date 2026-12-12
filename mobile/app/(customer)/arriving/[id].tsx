@@ -75,12 +75,11 @@ export default function OrderArrivingScreen() {
             </View>
           ) : (
             <View style={styles.hero}>
-              <View style={styles.heroIcon}>
-                <Ionicons name="bicycle" size={36} color={colors.green} />
+              <View style={styles.statusPill} accessibilityLiveRegion="polite">
+                <View style={styles.statusDot} />
+                <Text style={styles.statusText}>{headline}</Text>
               </View>
-              <Text style={styles.headline} accessibilityLiveRegion="polite">
-                {headline}
-              </Text>
+              <DeliveryBag />
               {order.courier && (
                 <AppText variant="small" style={styles.center}>
                   {order.courier.firstName} · {order.courier.vehicleModel} · {order.courier.plate}
@@ -92,9 +91,9 @@ export default function OrderArrivingScreen() {
           {/* PIN (FR-3.1) */}
           {!delivered && order.status !== 'cancelled' && (
             <View style={styles.pinBlock}>
-              <AppText variant="caption" style={styles.caption}>
-                YOUR DELIVERY PIN
-              </AppText>
+              <Text style={styles.headline} accessibilityRole="header">
+                Share this PIN with your courier
+              </Text>
               {data.pin ? (
                 <PinBoxes value={data.pin} />
               ) : (
@@ -105,8 +104,8 @@ export default function OrderArrivingScreen() {
                 />
               )}
               <Text style={styles.explain}>
-                Give this PIN to {name} when you have your food. It confirms the delivery and works only once. Never share it
-                before you get your order.
+                {name === 'your courier' ? 'The courier' : name} will enter this code on their phone to confirm your order has been
+                delivered. It works once, so only share it when you have your food.
               </Text>
             </View>
           )}
@@ -124,14 +123,14 @@ export default function OrderArrivingScreen() {
             <View style={styles.photoCard}>
               <View style={styles.photoHead}>
                 <View style={styles.photoIcon}>
-                  <Ionicons name="camera" size={22} color={colors.text} />
+                  <Ionicons name="camera-outline" size={22} color={colors.green} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.photoTitle}>Photo proof of delivery</Text>
                   <Text style={styles.photoText}>
                     {delivered
                       ? `${name} left your order and took this photo at your door.`
-                      : `Can't meet ${name}? They can leave your order at the door and take a photo. You'll see it here.`}
+                      : 'If you’re not home, the courier takes a photo at your door as proof. You’ll see it here.'}
                   </Text>
                 </View>
               </View>
@@ -166,6 +165,20 @@ export default function OrderArrivingScreen() {
   );
 }
 
+/** The green Evolt delivery bag in a glowing circle (design: Order arriving). */
+function DeliveryBag() {
+  return (
+    <View style={styles.bagGlow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.bagRing}>
+        <View style={styles.bagHandle} />
+        <View style={styles.bagBody}>
+          <Text style={styles.bagText}>EVOLT</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
@@ -173,7 +186,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.xl },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  caption: { letterSpacing: 0.5, textAlign: 'center' },
   hero: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   heroIcon: {
     width: 72,
@@ -184,7 +196,58 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.xs,
   },
-  headline: { color: colors.text, fontSize: 26, fontWeight: '700', textAlign: 'center' },
+  headline: { color: colors.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: `${colors.green}1F`,
+    borderWidth: 1,
+    borderColor: `${colors.green}59`,
+  },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green },
+  statusText: { color: colors.green, fontSize: 14, fontWeight: '600' },
+  bagGlow: {
+    width: 196,
+    height: 196,
+    borderRadius: 98,
+    backgroundColor: `${colors.green}14`,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: spacing.md,
+  },
+  bagRing: {
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: '#0E2A1D',
+    borderWidth: 2,
+    borderColor: `${colors.green}80`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bagHandle: {
+    width: 40,
+    height: 26,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: 5,
+    borderBottomWidth: 0,
+    borderColor: colors.green,
+    marginBottom: -4,
+  },
+  bagBody: {
+    width: 76,
+    height: 66,
+    borderRadius: 14,
+    backgroundColor: colors.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bagText: { color: colors.bg, fontSize: 15, fontWeight: '900', letterSpacing: 1 },
   pinBlock: { gap: spacing.md },
   explain: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   or: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xxl },
@@ -195,8 +258,8 @@ const styles = StyleSheet.create({
   photoIcon: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.elevated,
+    borderRadius: 10,
+    backgroundColor: `${colors.green}26`,
     alignItems: 'center',
     justifyContent: 'center',
   },
